@@ -64,14 +64,14 @@ fun HomeScreen(
     onNew: (Kind) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
-    val haze = remember { HazeState() }
+    val glassState = remember { HazeState() }
     var confirm by remember { mutableStateOf<Note?>(null) }
     val sorted = remember(notes) { notes.sortedByDescending { it.updated } }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().haze(haze)) {
+        Box(Modifier.fillMaxSize().haze(glassState)) {
             Backdrop()
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(2),
@@ -113,7 +113,7 @@ fun HomeScreen(
 
         // Top glass bar
         Row(
-            Modifier.fillMaxWidth().glassBar(haze, RoundedCornerShape(0.dp))
+            Modifier.fillMaxWidth().glassBar(glassState, RoundedCornerShape(0.dp))
                 .statusBarsPadding().height(64.dp).padding(horizontal = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -131,7 +131,7 @@ fun HomeScreen(
         Row(
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                 .padding(horizontal = 14.dp, vertical = 12.dp).fillMaxWidth()
-                .glassBar(haze, RoundedCornerShape(30.dp)).padding(8.dp),
+                .glassBar(glassState, RoundedCornerShape(30.dp)).padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

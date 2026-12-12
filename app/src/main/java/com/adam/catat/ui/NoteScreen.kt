@@ -78,7 +78,7 @@ fun NoteScreen(
     onDelete: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    val haze = remember { HazeState() }
+    val glassState = remember { HazeState() }
     var draft by remember(note.id) { mutableStateOf("") }
     var showTicked by remember(note.id) { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
@@ -104,7 +104,7 @@ fun NoteScreen(
     val textStyle = TextStyle(color = C.Text, fontSize = 17.sp, lineHeight = 24.sp)
 
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().haze(haze)) {
+        Box(Modifier.fillMaxSize().haze(glassState)) {
             Backdrop()
             LazyColumn(
                 Modifier.fillMaxSize().imePadding(),
@@ -210,7 +210,7 @@ fun NoteScreen(
 
         // Top glass bar
         Row(
-            Modifier.fillMaxWidth().glassBar(haze, RoundedCornerShape(0.dp))
+            Modifier.fillMaxWidth().glassBar(glassState, RoundedCornerShape(0.dp))
                 .statusBarsPadding().height(60.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
