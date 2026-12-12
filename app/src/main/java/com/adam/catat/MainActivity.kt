@@ -108,7 +108,7 @@ private fun CatatApp(openRequest: MutableState<Long?>) {
                 onBack = close,
                 onPin = {
                     if (!requestPinWidget(ctx, note.id)) {
-                        Toast.makeText(ctx, "Long-press your home screen, tap Widgets, then Catat", Toast.LENGTH_LONG).show()
+                        Toast.makeText(ctx, "Long-press your home screen, tap Widgets, then Notes", Toast.LENGTH_LONG).show()
                     }
                 },
                 onDelete = {
@@ -137,7 +137,7 @@ object Updater {
             val tag = json.getString("tag_name")
             val latest = tag.substringAfterLast('.').toLongOrNull() ?: 0L
             val current = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
-            if (latest > current) Release(tag, "https://github.com/$REPO/releases/latest/download/Catat.apk") else null
+            if (latest > current) Release(tag, "https://github.com/$REPO/releases/latest/download/Notes.apk") else null
         }.getOrNull()
     }
 }

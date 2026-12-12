@@ -1,4 +1,4 @@
-# Catat
+# Notes
 
 My own Google Keep: checklists and notes, with home-screen widgets that drop you straight into typing.
 
@@ -10,7 +10,7 @@ My own Google Keep: checklists and notes, with home-screen widgets that drop you
 
 ## Install
 
-On the phone, open https://github.com/therealadamm/Notes/releases/latest/download/Catat.apk and install it.
+On the phone, open https://github.com/therealadamm/Notes/releases/latest/download/Notes.apk and install it.
 The first time, Android asks to allow installs from your browser. Allow it once.
 
 ## Updates

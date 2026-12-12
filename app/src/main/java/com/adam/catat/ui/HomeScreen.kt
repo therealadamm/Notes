@@ -117,7 +117,7 @@ fun HomeScreen(
                 .statusBarsPadding().height(64.dp).padding(horizontal = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Catat", color = C.Text, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
+            Text("Notes", color = C.Text, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             if (notes.isNotEmpty()) {
                 Text(

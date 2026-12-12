@@ -5,7 +5,7 @@
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="radial" android:centerX="54" android:centerY="44" android:gradientRadius="50">
-                <item android:offset="0" android:color="#66F2C14E" />
+                <item android:offset="0" android:color="#6BF2C14E" />
                 <item android:offset="0.55" android:color="#1AF2C14E" />
                 <item android:offset="1" android:color="#00F2C14E" />
             </gradient>

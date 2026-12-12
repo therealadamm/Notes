@@ -1,11 +1,27 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M41,28h26a6,6 0,0 1,6 6v24a6,6 0,0 1,-6 6h-26a6,6 0,0 1,-6 -6v-24a6,6 0,0 1,6 -6z"
+    <!-- Note page with a folded corner -->
+    <path android:pathData="M42,25H61L72,36V63a5,5 0,0 1,-5 5H42a5,5 0,0 1,-5 -5V30a5,5 0,0 1,5 -5Z"
         android:fillColor="#FFFFFFFF" />
-    <path android:pathData="M45,46.5l5.5,5.5l12,-12.5" android:strokeColor="#FFF2C14E"
-        android:strokeWidth="4.2" android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M37,71h34" android:strokeColor="#FFFFFFFF"
+    <path android:pathData="M61,25V32a4,4 0,0 0,4 4H72Z" android:fillColor="#FFC9CFD9" />
+    <!-- Ticked checklist row: the one accent -->
+    <path android:pathData="M44,34h6a2,2 0,0 1,2 2v6a2,2 0,0 1,-2 2h-6a2,2 0,0 1,-2 -2v-6a2,2 0,0 1,2 -2Z"
+        android:fillColor="#FFF2C14E" />
+    <path android:pathData="M44.4,39l2.3,2.3l3.9,-4.3" android:strokeColor="#FF1A1405"
+        android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M56,39h9" android:strokeColor="#FF9AA2B1"
+        android:strokeWidth="2.6" android:strokeLineCap="round" />
+    <!-- Open checklist row -->
+    <path android:pathData="M44,47.5h6a1.5,1.5 0,0 1,1.5 1.5v6a1.5,1.5 0,0 1,-1.5 1.5h-6a1.5,1.5 0,0 1,-1.5 -1.5v-6a1.5,1.5 0,0 1,1.5 -1.5Z"
+        android:strokeColor="#FF9AA2B1" android:strokeWidth="1.8" />
+    <path android:pathData="M56,52h11" android:strokeColor="#FF9AA2B1"
+        android:strokeWidth="2.6" android:strokeLineCap="round" />
+    <!-- A line of free text -->
+    <path android:pathData="M43,62h17" android:strokeColor="#FFC9CFD9"
+        android:strokeWidth="2.6" android:strokeLineCap="round" />
+    <!-- Track -->
+    <path android:pathData="M37,75h35" android:strokeColor="#FFFFFFFF"
         android:strokeWidth="2.2" android:strokeLineCap="round" />
-    <path android:pathData="M39,76h5M48,76h5M57,76h5M66,76h3" android:strokeColor="#FF6B7383"
+    <path android:pathData="M39,80h5M48,80h5M57,80h5M66,80h4" android:strokeColor="#FF6B7383"
         android:strokeWidth="2.2" android:strokeLineCap="round" />
 </vector>

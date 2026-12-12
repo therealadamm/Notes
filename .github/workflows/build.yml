@@ -1,4 +1,4 @@
-name: Build Catat
+name: Build Notes
 
 on:
   push:
@@ -27,13 +27,17 @@ jobs:
         run: gradle assembleRelease --stacktrace
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk Catat.apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk Notes.apk
+          cp Notes.apk Catat.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: Catat 1.0.${{ github.run_number }}
+          name: Notes 1.0.${{ github.run_number }}
           body: ${{ github.event.head_commit.message }}
-          files: Catat.apk
+          files: |
+            Notes.apk
+            Catat.apk
           make_latest: true
