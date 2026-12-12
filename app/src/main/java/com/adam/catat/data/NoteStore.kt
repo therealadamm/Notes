@@ -1,0 +1,207 @@
+package com.adam.catat.data
+
+import android.content.Context
+import com.adam.catat.widget.NoteWidget
+import androidx.glance.appwidget.updateAll
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+enum class Kind { LIST, TEXT }
+
+data class Item(val id: Long, val text: String, val done: Boolean = false)
+
+data class Note(
+    val id: Long,
+    val kind: Kind,
+    val title: String = "",
+    val items: List<Item> = emptyList(),
+    val body: String = "",
+    val updated: Long = System.currentTimeMillis(),
+) {
+    val isEmpty: Boolean get() = title.isBlank() && items.isEmpty() && body.isBlank()
+    val openItems: List<Item> get() = items.filter { !it.done }
+    val tickedItems: List<Item> get() = items.filter { it.done }
+}
+
+/**
+ * All notes live in one JSON file on the phone. The app, the widgets and the
+ * quick-add sheet all read and write through here.
+ */
+object NoteStore {
+    private val _notes = MutableStateFlow<List<Note>>(emptyList())
+    val notes: StateFlow<List<Note>> = _notes.asStateFlow()
+
+    private var file: File? = null
+    private var appContext: Context? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var saveJob: Job? = null
+    private var widgetJob: Job? = null
+    private var lastId = 0L
+
+    @Synchronized
+    fun init(context: Context) {
+        if (file != null) return
+        val app = context.applicationContext
+        appContext = app
+        val f = File(app.filesDir, "notes.json")
+        file = f
+        _notes.value = runCatching { if (f.exists()) parse(f.readText()) else emptyList() }
+            .getOrDefault(emptyList())
+    }
+
+    @Synchronized
+    fun newId(): Long {
+        val t = System.currentTimeMillis()
+        lastId = if (t > lastId) t else lastId + 1
+        return lastId
+    }
+
+    fun get(id: Long?): Note? = id?.let { i -> _notes.value.firstOrNull { it.id == i } }
+
+    /** now = write to disk straight away (taps). Otherwise wait a moment (typing). */
+    @Synchronized
+    private fun update(context: Context, now: Boolean, transform: (List<Note>) -> List<Note>) {
+        init(context)
+        val next = transform(_notes.value)
+        _notes.value = next
+        saveJob?.cancel()
+        if (now) {
+            writeNow(next)
+        } else {
+            saveJob = scope.launch {
+                delay(400)
+                writeNow(_notes.value)
+            }
+        }
+        widgetJob?.cancel()
+        widgetJob = scope.launch {
+            delay(if (now) 50 else 700)
+            appContext?.let { ctx -> runCatching { NoteWidget().updateAll(ctx) } }
+        }
+    }
+
+    @Synchronized
+    fun flush() {
+        saveJob?.cancel()
+        writeNow(_notes.value)
+    }
+
+    private fun edit(context: Context, id: Long, now: Boolean = false, change: (Note) -> Note) =
+        update(context, now) { list ->
+            list.map { if (it.id == id) change(it).copy(updated = System.currentTimeMillis()) else it }
+        }
+
+    fun create(context: Context, kind: Kind): Long {
+        val id = newId()
+        update(context, true) { listOf(Note(id = id, kind = kind)) + it }
+        return id
+    }
+
+    fun delete(context: Context, id: Long) = update(context, true) { list -> list.filter { it.id != id } }
+
+    fun setTitle(context: Context, id: Long, title: String) = edit(context, id) { it.copy(title = title) }
+
+    fun setBody(context: Context, id: Long, body: String) = edit(context, id) { it.copy(body = body) }
+
+    fun appendBody(context: Context, id: Long, text: String) {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        edit(context, id, true) { n ->
+            n.copy(body = if (n.body.isBlank()) t else n.body.trimEnd() + "\n\n" + t)
+        }
+    }
+
+    fun addItem(context: Context, id: Long, text: String) {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        val itemId = newId()
+        edit(context, id, true) { n -> n.copy(items = n.items + Item(itemId, t)) }
+    }
+
+    fun setItemText(context: Context, id: Long, itemId: Long, text: String) =
+        edit(context, id) { n -> n.copy(items = n.items.map { if (it.id == itemId) it.copy(text = text) else it }) }
+
+    fun toggleItem(context: Context, id: Long, itemId: Long) =
+        edit(context, id, true) { n ->
+            n.copy(items = n.items.map { if (it.id == itemId) it.copy(done = !it.done) else it })
+        }
+
+    fun removeItem(context: Context, id: Long, itemId: Long) =
+        edit(context, id, true) { n -> n.copy(items = n.items.filter { it.id != itemId }) }
+
+    @Synchronized
+    private fun writeNow(list: List<Note>) {
+        val f = file ?: return
+        runCatching {
+            val tmp = File(f.parentFile, "notes.tmp")
+            tmp.writeText(serialize(list))
+            if (!tmp.renameTo(f)) {
+                f.writeText(tmp.readText())
+                tmp.delete()
+            }
+        }
+    }
+
+    private fun serialize(list: List<Note>): String {
+        val arr = JSONArray()
+        for (n in list) {
+            val items = JSONArray()
+            for (i in n.items) {
+                val io = JSONObject()
+                io.put("id", i.id)
+                io.put("text", i.text)
+                io.put("done", i.done)
+                items.put(io)
+            }
+            val o = JSONObject()
+            o.put("id", n.id)
+            o.put("kind", n.kind.name)
+            o.put("title", n.title)
+            o.put("body", n.body)
+            o.put("updated", n.updated)
+            o.put("items", items)
+            arr.put(o)
+        }
+        val root = JSONObject()
+        root.put("version", 1)
+        root.put("notes", arr)
+        return root.toString()
+    }
+
+    private fun parse(text: String): List<Note> {
+        val arr = JSONObject(text).optJSONArray("notes") ?: return emptyList()
+        val out = ArrayList<Note>()
+        for (k in 0 until arr.length()) {
+            val o = arr.getJSONObject(k)
+            val itemsArr = o.optJSONArray("items")
+            val items = ArrayList<Item>()
+            if (itemsArr != null) {
+                for (j in 0 until itemsArr.length()) {
+                    val io = itemsArr.getJSONObject(j)
+                    items.add(Item(io.getLong("id"), io.optString("text"), io.optBoolean("done")))
+                }
+            }
+            out.add(
+                Note(
+                    id = o.getLong("id"),
+                    kind = runCatching { Kind.valueOf(o.optString("kind")) }.getOrDefault(Kind.TEXT),
+                    title = o.optString("title"),
+                    items = items,
+                    body = o.optString("body"),
+                    updated = o.optLong("updated"),
+                )
+            )
+        }
+        return out
+    }
+}

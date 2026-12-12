@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Catat</string>
+    <string name="widget_name">Catat note</string>
+    <string name="widget_desc">Pin a checklist or a note. Tap + to start typing.</string>
+</resources>
