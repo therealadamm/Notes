@@ -65,7 +65,7 @@ import com.adam.catat.data.Kind
 import com.adam.catat.data.Note
 import com.adam.catat.data.NoteStore
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.haze
 import kotlinx.coroutines.delay
 
 @Composable
@@ -104,7 +104,7 @@ fun NoteScreen(
     val textStyle = TextStyle(color = C.Text, fontSize = 17.sp, lineHeight = 24.sp)
 
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().hazeSource(haze)) {
+        Box(Modifier.fillMaxSize().haze(haze)) {
             Backdrop()
             LazyColumn(
                 Modifier.fillMaxSize().imePadding(),

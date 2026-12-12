@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeChild
 
 object C {
     val Bg = Color(0xFF0B0E14)
@@ -101,7 +101,7 @@ fun Modifier.glass(shape: Shape, strength: Float = 0.06f): Modifier = this
 /** Real blurred glass for bars that float over scrolling content. */
 fun Modifier.glassBar(state: HazeState, shape: Shape): Modifier = this
     .clip(shape)
-    .hazeEffect(state = state) {
+    .hazeChild(state = state) {
         backgroundColor = C.Bg
         tints = listOf(HazeTint(C.Bg.copy(alpha = 0.42f)))
         blurRadius = 26.dp

@@ -52,7 +52,7 @@ import com.adam.catat.Updater
 import com.adam.catat.data.Kind
 import com.adam.catat.data.Note
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.haze
 
 @Composable
 fun HomeScreen(
@@ -71,7 +71,7 @@ fun HomeScreen(
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().hazeSource(haze)) {
+        Box(Modifier.fillMaxSize().haze(haze)) {
             Backdrop()
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(2),
