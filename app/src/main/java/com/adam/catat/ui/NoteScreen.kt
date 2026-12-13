@@ -1,6 +1,24 @@
 package com.adam.catat.ui
 
 import androidx.activity.compose.BackHandler
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -82,6 +100,35 @@ fun NoteScreen(
     var draft by remember(note.id) { mutableStateOf("") }
     var showTicked by remember(note.id) { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
+    var showStyle by remember(note.id) { mutableStateOf(false) }
+    var busy by remember(note.id) { mutableStateOf(false) }
+    var undoBody by remember(note.id) { mutableStateOf<String?>(null) }
+    var tidyError by remember(note.id) { mutableStateOf<String?>(null) }
+    var askKey by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val allNotes by NoteStore.notes.collectAsState()
+    val allLabels = remember(allNotes) { NoteStore.allLabels(allNotes) }
+
+    fun tidy() {
+        val key = Tidy.key(ctx)
+        if (key.isBlank()) {
+            askKey = true
+            return
+        }
+        val before = note.body
+        if (before.isBlank() || busy) return
+        busy = true
+        tidyError = null
+        scope.launch {
+            Tidy.run(key, before)
+                .onSuccess {
+                    NoteStore.setBody(ctx, note.id, it)
+                    undoBody = before
+                }
+                .onFailure { tidyError = it.message ?: "Something went wrong" }
+            busy = false
+        }
+    }
     val addFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -105,7 +152,7 @@ fun NoteScreen(
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().haze(glassState)) {
-            Backdrop()
+            Backdrop(tint = noteColor(note.color))
             LazyColumn(
                 Modifier.fillMaxSize().imePadding(),
                 contentPadding = PaddingValues(start = 20.dp, end = 12.dp, top = top + 72.dp, bottom = bottom + 48.dp),
@@ -130,6 +177,41 @@ fun NoteScreen(
                             }
                         },
                     )
+                }
+
+                if (showStyle) {
+                    item(key = "style") { StylePanel(note, allLabels) }
+                }
+
+                if (note.kind == Kind.TEXT) {
+                    item(key = "tidy") {
+                        Column(Modifier.padding(bottom = 10.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Pill(
+                                    text = if (busy) "Tidying..." else "Tidy up",
+                                    painter = painterResource(R.drawable.ic_tidy),
+                                    active = busy,
+                                    onClick = { tidy() },
+                                )
+                                if (undoBody != null && !busy) {
+                                    Pill("Undo tidy", null, false) {
+                                        undoBody?.let { NoteStore.setBody(ctx, note.id, it) }
+                                        undoBody = null
+                                    }
+                                }
+                            }
+                            tidyError?.let { err ->
+                                Text(
+                                    err, color = C.Danger, fontSize = 13.sp, lineHeight = 18.sp,
+                                    modifier = Modifier.padding(top = 8.dp, end = 8.dp),
+                                )
+                                Text(
+                                    "Change AI key", color = C.Secondary, fontSize = 13.sp,
+                                    modifier = Modifier.padding(top = 4.dp).clickable { askKey = true }.padding(vertical = 6.dp),
+                                )
+                            }
+                        }
+                    }
                 }
 
                 if (note.kind == Kind.LIST) {
@@ -189,16 +271,24 @@ fun NoteScreen(
                     }
                 } else {
                     item(key = "body") {
+                        var bodyValue by remember(note.id) { mutableStateOf(TextFieldValue(note.body)) }
+                        LaunchedEffect(note.body) {
+                            if (note.body != bodyValue.text) bodyValue = TextFieldValue(note.body, TextRange(note.body.length))
+                        }
                         BasicTextField(
-                            value = note.body,
-                            onValueChange = { NoteStore.setBody(ctx, note.id, it) },
+                            value = bodyValue,
+                            onValueChange = { v ->
+                                val next = continueList(bodyValue, v)
+                                bodyValue = next
+                                if (next.text != note.body) NoteStore.setBody(ctx, note.id, next.text)
+                            },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp).padding(end = 8.dp).focusRequester(bodyFocus),
                             textStyle = textStyle.copy(lineHeight = 26.sp),
                             cursorBrush = SolidColor(C.Accent),
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                             decorationBox = { inner ->
                                 Box {
-                                    if (note.body.isEmpty()) Text("Note", color = C.Muted, fontSize = 17.sp)
+                                    if (bodyValue.text.isEmpty()) Text("Note", color = C.Muted, fontSize = 17.sp)
                                     inner()
                                 }
                             },
@@ -222,10 +312,22 @@ fun NoteScreen(
                 active = pinned,
                 onClick = onPin,
             )
-            Spacer(Modifier.width(4.dp))
+            Box(
+                Modifier.size(44.dp).clip(CircleShape)
+                    .clickable(onClickLabel = "Colour and labels") { showStyle = !showStyle },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_palette), contentDescription = "Colour and labels",
+                    tint = if (showStyle) C.Accent else C.Secondary, modifier = Modifier.size(22.dp),
+                )
+            }
             RoundIconButton(Icons.Filled.Delete, "Delete note", C.Secondary) { confirm = true }
         }
 
+        if (askKey) {
+            KeyDialog(onDone = { saved -> askKey = false; if (saved) tidy() })
+        }
         if (confirm) {
             DeleteDialog(note.title, onConfirm = { confirm = false; onDelete() }, onDismiss = { confirm = false })
         }
@@ -269,4 +371,119 @@ private fun ItemRow(noteId: Long, item: Item, modifier: Modifier) {
             Icon(Icons.Filled.Close, contentDescription = "Remove ${item.text}", tint = C.Faint, modifier = Modifier.size(18.dp))
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StylePanel(note: Note, allLabels: List<String>) {
+    val ctx = LocalContext.current
+    var adding by remember { mutableStateOf(false) }
+    var newLabel by remember { mutableStateOf("") }
+    val addFocus = remember { FocusRequester() }
+    val shown = (allLabels + note.labels).distinctBy { it.lowercase() }
+
+    Column(
+        Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 16.dp)
+            .glass(RoundedCornerShape(20.dp), 0.07f).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Colour", color = C.Muted, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            NoteColors.forEachIndexed { i, c ->
+                val selected = note.color == i
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape)
+                        .background(if (i == 0) Color.White.copy(alpha = 0.08f) else c.copy(alpha = 0.9f))
+                        .border(if (selected) 2.dp else 1.dp, if (selected) C.Text else Color.White.copy(alpha = 0.15f), CircleShape)
+                        .clickable(onClickLabel = NoteColorNames[i]) { NoteStore.setColor(ctx, note.id, i) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) {
+                        Icon(
+                            Icons.Filled.Check, contentDescription = NoteColorNames[i],
+                            tint = if (i == 0) C.Text else C.Bg, modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+        }
+        Text("Labels", color = C.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            shown.forEach { l ->
+                LabelChip(l, note.labels.any { it.equals(l, ignoreCase = true) }) {
+                    NoteStore.toggleLabel(ctx, note.id, l)
+                }
+            }
+            if (!adding) LabelChip("+ New label", false) { adding = true }
+        }
+        if (adding) {
+            LaunchedEffect(Unit) { runCatching { addFocus.requestFocus() } }
+            val shape = RoundedCornerShape(14.dp)
+            BasicTextField(
+                value = newLabel,
+                onValueChange = { newLabel = it },
+                modifier = Modifier.fillMaxWidth().focusRequester(addFocus).clip(shape)
+                    .background(Color.Black.copy(alpha = 0.25f)).border(1.dp, C.Accent.copy(alpha = 0.5f), shape)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                textStyle = TextStyle(color = C.Text, fontSize = 16.sp),
+                singleLine = true,
+                cursorBrush = SolidColor(C.Accent),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = {
+                    if (newLabel.isNotBlank() && note.labels.none { it.equals(newLabel.trim(), ignoreCase = true) }) {
+                        NoteStore.toggleLabel(ctx, note.id, newLabel)
+                    }
+                    newLabel = ""
+                    adding = false
+                }),
+                decorationBox = { inner ->
+                    Box {
+                        if (newLabel.isEmpty()) Text("Label name, then Enter", color = C.Muted, fontSize = 16.sp)
+                        inner()
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun KeyDialog(onDone: (Boolean) -> Unit) {
+    val ctx = LocalContext.current
+    var key by remember { mutableStateOf(Tidy.key(ctx)) }
+    AlertDialog(
+        onDismissRequest = { onDone(false) },
+        containerColor = C.Sheet,
+        titleContentColor = C.Text,
+        textContentColor = C.Secondary,
+        title = { Text("Free Gemini key") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Tidy up uses Google's free Gemini AI. Make a key at aistudio.google.com/apikey and paste it here. It stays on this phone.")
+                Text(
+                    "Open AI Studio", color = C.Accent, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clickable {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey")))
+                    }.padding(vertical = 6.dp),
+                )
+                OutlinedTextField(
+                    value = key,
+                    onValueChange = { key = it },
+                    singleLine = true,
+                    placeholder = { Text("Paste key") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                Tidy.saveKey(ctx, key)
+                onDone(key.isNotBlank())
+            }) { Text("Save", color = C.Accent) }
+        },
+        dismissButton = { TextButton(onClick = { onDone(false) }) { Text("Cancel", color = C.Text) } },
+    )
 }

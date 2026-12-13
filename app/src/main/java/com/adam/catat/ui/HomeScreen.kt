@@ -4,6 +4,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.adam.catat.data.NoteStore
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,7 +70,13 @@ fun HomeScreen(
 ) {
     val glassState = remember { HazeState() }
     var confirm by remember { mutableStateOf<Note?>(null) }
-    val sorted = remember(notes) { notes.sortedByDescending { it.updated } }
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    val labels = remember(notes) { NoteStore.allLabels(notes) }
+    if (filter != null && labels.none { it.equals(filter, ignoreCase = true) }) filter = null
+    val sorted = remember(notes, filter) {
+        notes.filter { n -> filter == null || n.labels.any { it.equals(filter, ignoreCase = true) } }
+            .sortedByDescending { it.updated }
+    }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -83,6 +93,21 @@ fun HomeScreen(
                 if (update != null) {
                     item(span = StaggeredGridItemSpan.FullLine, key = "update") {
                         UpdateCard(update, onGetUpdate)
+                    }
+                }
+                if (labels.isNotEmpty()) {
+                    item(span = StaggeredGridItemSpan.FullLine, key = "labels") {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            LabelChip("All", filter == null) { filter = null }
+                            labels.forEach { l ->
+                                LabelChip(l, filter.equals(l, ignoreCase = true)) {
+                                    filter = if (filter.equals(l, ignoreCase = true)) null else l
+                                }
+                            }
+                        }
                     }
                 }
                 items(sorted, key = { it.id }) { n ->
@@ -165,7 +190,7 @@ fun HomeScreen(
 @Composable
 private fun NoteCard(note: Note, pinned: Boolean, modifier: Modifier, onClick: () -> Unit, onLongClick: () -> Unit) {
     Column(
-        modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp))
+        modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp), tint = noteColor(note.color))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Delete")
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -210,6 +235,12 @@ private fun NoteCard(note: Note, pinned: Boolean, modifier: Modifier, onClick: (
                 fontSize = 14.sp, lineHeight = 20.sp, maxLines = 9, overflow = TextOverflow.Ellipsis,
             )
         }
+        if (note.labels.isNotEmpty()) {
+            Text(
+                note.labels.joinToString("  ·  "), color = C.Secondary, fontSize = 12.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
         if (pinned) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(C.Accent))
@@ -217,6 +248,20 @@ private fun NoteCard(note: Note, pinned: Boolean, modifier: Modifier, onClick: (
                 Text("On home screen", color = C.Muted, fontSize = 12.sp)
             }
         }
+    }
+}
+
+@Composable
+fun LabelChip(text: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        Modifier.height(36.dp).clip(shape)
+            .background(if (selected) C.Text else Color.White.copy(alpha = 0.07f))
+            .border(1.dp, if (selected) Color.Transparent else Color.White.copy(alpha = 0.12f), shape)
+            .clickable(onClick = onClick).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = if (selected) C.Bg else C.Secondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
 

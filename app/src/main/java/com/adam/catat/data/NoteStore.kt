@@ -27,6 +27,9 @@ data class Note(
     val items: List<Item> = emptyList(),
     val body: String = "",
     val updated: Long = System.currentTimeMillis(),
+    /** 0 = no colour, otherwise an index into the app's colour palette. */
+    val color: Int = 0,
+    val labels: List<String> = emptyList(),
 ) {
     val isEmpty: Boolean get() = title.isBlank() && items.isEmpty() && body.isBlank()
     val openItems: List<Item> get() = items.filter { !it.done }
@@ -65,6 +68,10 @@ object NoteStore {
         lastId = if (t > lastId) t else lastId + 1
         return lastId
     }
+
+    /** Every label in use, A to Z. */
+    fun allLabels(list: List<Note>): List<String> =
+        list.flatMap { it.labels }.distinctBy { it.lowercase() }.sortedBy { it.lowercase() }
 
     fun get(id: Long?): Note? = id?.let { i -> _notes.value.firstOrNull { it.id == i } }
 
@@ -112,6 +119,17 @@ object NoteStore {
     fun setTitle(context: Context, id: Long, title: String) = edit(context, id) { it.copy(title = title) }
 
     fun setBody(context: Context, id: Long, body: String) = edit(context, id) { it.copy(body = body) }
+
+    fun setColor(context: Context, id: Long, color: Int) = edit(context, id, true) { it.copy(color = color) }
+
+    fun toggleLabel(context: Context, id: Long, label: String) {
+        val l = label.trim()
+        if (l.isEmpty()) return
+        edit(context, id, true) { n ->
+            val has = n.labels.any { it.equals(l, ignoreCase = true) }
+            n.copy(labels = if (has) n.labels.filterNot { it.equals(l, ignoreCase = true) } else n.labels + l)
+        }
+    }
 
     fun appendBody(context: Context, id: Long, text: String) {
         val t = text.trim()
@@ -170,6 +188,8 @@ object NoteStore {
             o.put("body", n.body)
             o.put("updated", n.updated)
             o.put("items", items)
+            o.put("color", n.color)
+            o.put("labels", JSONArray(n.labels))
             arr.put(o)
         }
         val root = JSONObject()
@@ -199,6 +219,8 @@ object NoteStore {
                     items = items,
                     body = o.optString("body"),
                     updated = o.optLong("updated"),
+                    color = o.optInt("color", 0),
+                    labels = o.optJSONArray("labels")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
                 )
             )
         }
