@@ -185,8 +185,17 @@ function renderLogin(msg = '') {
       <input class="field" id="pw" type="password" autocomplete="current-password" placeholder="Password" required>
       <div class="error" role="alert">${esc(msg)}</div>
       <button class="primary" type="submit">Sign in</button>
+      <button class="textbtn" type="button" id="forgot" style="align-self:center;border:0;background:none">Forgot password?</button>
     </form>
   </main>`;
+  document.getElementById('forgot').onclick = async () => {
+    const em = document.getElementById('email').value.trim();
+    const err = document.querySelector('.error');
+    if (!em) { err.textContent = 'Type your email first'; return; }
+    const { error } = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname });
+    err.style.color = error ? '' : 'var(--secondary)';
+    err.textContent = error ? error.message : 'Check your email for a reset link';
+  };
   document.getElementById('login').onsubmit = async (e) => {
     e.preventDefault();
     const btn = e.target.querySelector('button');
@@ -195,6 +204,29 @@ function renderLogin(msg = '') {
     if (error) renderLogin(error.message.includes('Invalid') ? 'Wrong email or password' : error.message);
   };
 }
+
+function renderNewPassword(msg = '') {
+  app.innerHTML = `
+  <main class="login">
+    <form class="glass" id="setpw">
+      <h1>New password</h1>
+      <p>Pick a new password. It works for Notes and Pocket Reader.</p>
+      <label class="sr" for="npw">New password</label>
+      <input class="field" id="npw" type="password" autocomplete="new-password" placeholder="New password, 8+ characters" minlength="8" required>
+      <div class="error" role="alert">${esc(msg)}</div>
+      <button class="primary" type="submit">Save password</button>
+    </form>
+  </main>`;
+  document.getElementById('setpw').onsubmit = async (e) => {
+    e.preventDefault();
+    const { error } = await sb.auth.updateUser({ password: document.getElementById('npw').value });
+    if (error) return renderNewPassword(error.message);
+    recovering = false;
+    history.replaceState(null, '', location.pathname);
+    load(); listen();
+  };
+}
+let recovering = false;
 
 /* ---------- home ---------- */
 function render(withEditor = true) {
@@ -422,9 +454,11 @@ function listen() {
   }).subscribe();
 }
 
-sb.auth.onAuthStateChange((_event, session) => {
+sb.auth.onAuthStateChange((event, session) => {
   const was = user?.id;
   user = session?.user ?? null;
+  if (event === 'PASSWORD_RECOVERY') { recovering = true; return renderNewPassword(); }
+  if (recovering) return;
   if (!user) { notes = new Map(); openId = null; document.querySelector('.overlay')?.remove(); return renderLogin(); }
   if (was !== user.id) { load(); listen(); }
 });
