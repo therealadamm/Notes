@@ -154,52 +154,48 @@ object Sync {
     private fun runSync(c: Context) {
         val userId = Session.userId(c) ?: throw SignedOut()
 
-        // 1. What the cloud has
+        // 1. What the cloud has. The server stamps every change, so device clocks don't matter.
         val rows = JSONArray(authed(c, "GET", "/rest/v1/notes_app?select=*", null))
-        data class Remote(val note: Note, val deleted: Boolean)
-        val remote = HashMap<Long, Remote>()
+        val snap = NoteStore.snapshot()
+        val localById = snap.notes.associateBy { it.id }
+        val upserts = ArrayList<Note>()
+        val removals = HashSet<Long>()
+        val remoteIds = HashSet<Long>()
         for (i in 0 until rows.length()) {
             val o = rows.getJSONObject(i)
-            val n = fromRow(o)
-            remote[n.id] = Remote(n, o.optBoolean("deleted"))
-        }
-
-        // 2. Bring newer cloud changes onto the phone
-        val (local, tombs) = NoteStore.snapshot()
-        val localById = local.associateBy { it.id }
-        val upserts = ArrayList<Note>()
-        val removals = HashMap<Long, Long>()
-        for ((id, r) in remote) {
-            val l = localById[id]
-            if (r.deleted) {
-                if (l != null && l.updated <= r.note.updated) removals[id] = r.note.updated
-            } else {
-                val deletedAt = tombs[id]
-                if (deletedAt != null && deletedAt >= r.note.updated) continue
-                if (l == null || r.note.updated > l.updated) upserts.add(r.note)
+            val r = fromRow(o)
+            remoteIds.add(r.id)
+            if (r.id in snap.dirty || r.id in snap.tombstones) continue // the phone's change wins
+            val l = localById[r.id]
+            if (o.optBoolean("deleted")) {
+                if (l != null) removals.add(r.id)
+            } else if (l != r) {
+                upserts.add(r)
             }
         }
         NoteStore.applyRemote(c, upserts, removals)
 
-        // 3. Send phone changes the cloud doesn't have yet
+        // 2. Send what changed on the phone
+        // Changed here, or never uploaded at all (made before signing in)
+        val pushed = snap.notes.filter { it.id in snap.dirty || it.id !in remoteIds }
         val push = JSONArray()
-        for (l in local) {
-            val r = remote[l.id]
-            if (r == null || l.updated > r.note.updated) push.put(toRow(l, userId, deleted = false))
+        pushed.forEach { push.put(toRow(it, userId, deleted = false)) }
+        snap.tombstones.keys.forEach { id ->
+            push.put(toRow(Note(id = id, kind = Kind.TEXT, updated = 0), userId, deleted = true))
         }
-        for ((id, at) in tombs) {
-            val r = remote[id]
-            if (r == null || (!r.deleted && at >= r.note.updated)) {
-                push.put(toRow(Note(id = id, kind = Kind.TEXT, updated = at), userId, deleted = true))
-            }
-        }
-        if (push.length() > 0) {
+        if (push.length() == 0) return
+        val result = JSONArray(
             authed(
-                c, "POST", "/rest/v1/notes_app?on_conflict=" + URLEncoder.encode("user_id,id", "UTF-8"),
-                push.toString(), "resolution=merge-duplicates,return=minimal",
+                c, "POST", "/rest/v1/notes_app?select=id,updated&on_conflict=" + URLEncoder.encode("user_id,id", "UTF-8"),
+                push.toString(), "resolution=merge-duplicates,return=representation",
             )
+        )
+        val stamps = HashMap<Long, Long>()
+        for (i in 0 until result.length()) {
+            val o = result.getJSONObject(i)
+            stamps[o.getLong("id")] = o.getLong("updated")
         }
-        NoteStore.clearTombstones(tombs.keys)
+        NoteStore.confirmPushed(c, pushed, stamps, snap.tombstones.keys)
     }
 
     private fun toRow(n: Note, userId: String, deleted: Boolean): JSONObject {
@@ -215,6 +211,7 @@ object Sync {
             .put("color", n.color)
             .put("labels", JSONArray(n.labels))
             .put("updated", n.updated)
+            .put("pinned", n.pinned)
             .put("deleted", deleted)
     }
 
@@ -237,6 +234,7 @@ object Sync {
             updated = o.optLong("updated"),
             color = o.optInt("color"),
             labels = labels,
+            pinned = o.optBoolean("pinned"),
         )
     }
 

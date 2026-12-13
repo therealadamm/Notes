@@ -115,14 +115,19 @@ fun HomeScreen(
                         }
                     }
                 }
-                items(sorted, key = { it.id }) { n ->
-                    NoteCard(
-                        note = n,
-                        pinned = n.id in onHome,
-                        modifier = Modifier.animateItem(),
-                        onClick = { onOpen(n.id) },
-                        onLongClick = { confirm = n },
-                    )
+                val pinnedNotes = sorted.filter { it.pinned }
+                val otherNotes = sorted.filter { !it.pinned }
+                if (pinnedNotes.isNotEmpty()) {
+                    item(span = StaggeredGridItemSpan.FullLine, key = "pinnedHeader") { SectionTitle("Pinned") }
+                    items(pinnedNotes, key = { it.id }) { n ->
+                        NoteCard(n, n.id in onHome, Modifier.animateItem(), { onOpen(n.id) }, { confirm = n })
+                    }
+                    if (otherNotes.isNotEmpty()) {
+                        item(span = StaggeredGridItemSpan.FullLine, key = "otherHeader") { SectionTitle("Others") }
+                    }
+                }
+                items(otherNotes, key = { it.id }) { n ->
+                    NoteCard(n, n.id in onHome, Modifier.animateItem(), { onOpen(n.id) }, { confirm = n })
                 }
             }
             if (notes.isEmpty()) {
@@ -271,6 +276,14 @@ private fun NoteCard(note: Note, pinned: Boolean, modifier: Modifier, onClick: (
             }
         }
     }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text, color = C.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+        modifier = Modifier.padding(start = 6.dp, top = 6.dp, bottom = 2.dp),
+    )
 }
 
 @Composable

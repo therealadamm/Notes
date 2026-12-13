@@ -21,6 +21,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -179,6 +181,16 @@ fun NoteScreen(
                     )
                 }
 
+                if (!showStyle && note.labels.isNotEmpty()) {
+                    item(key = "labelsRow") {
+                        Row(
+                            Modifier.fillMaxWidth().padding(bottom = 12.dp).horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            note.labels.forEach { l -> LabelChip(l, false) { showStyle = true } }
+                        }
+                    }
+                }
                 if (showStyle) {
                     item(key = "style") { StylePanel(note, allLabels) }
                 }
@@ -312,6 +324,17 @@ fun NoteScreen(
                 active = pinned,
                 onClick = onPin,
             )
+            Box(
+                Modifier.size(44.dp).clip(CircleShape)
+                    .clickable(onClickLabel = if (note.pinned) "Unpin" else "Pin") { NoteStore.togglePin(ctx, note.id) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(if (note.pinned) R.drawable.ic_pin_filled else R.drawable.ic_pin),
+                    contentDescription = if (note.pinned) "Unpin" else "Pin",
+                    tint = if (note.pinned) C.Accent else C.Secondary, modifier = Modifier.size(22.dp),
+                )
+            }
             Box(
                 Modifier.size(44.dp).clip(CircleShape)
                     .clickable(onClickLabel = "Colour and labels") { showStyle = !showStyle },

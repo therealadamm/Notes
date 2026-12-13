@@ -43,14 +43,15 @@ button:active { transform: scale(0.97); }
 
 /* App */
 header.bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 14px max(20px, calc((100vw - 1100px) / 2)); border-width: 0 0 1px; }
-header.bar h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; flex: 1; }
+header.bar h1 { margin: 0 12px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+header.bar .grow { flex: 1; }
 .count { color: var(--muted); font-size: 14px; }
 .textbtn { height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06); color: var(--secondary); font-size: 14px; }
 main { max-width: 1100px; margin: 0 auto; padding: 16px 16px 140px; }
 .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 14px; scrollbar-width: none; }
 .chip { flex: none; height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.07); color: var(--secondary); font-size: 14px; font-weight: 500; }
 .chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: transparent; }
-.grid { columns: 2 200px; column-gap: 12px; }
+.grid { columns: 3 170px; column-gap: 12px; }
 .card { display: block; width: 100%; break-inside: avoid; margin: 0 0 12px; padding: 16px; border-radius: 22px; text-align: left; transition: transform 150ms var(--ease), border-color 150ms ease; }
 .card:hover { border-color: rgba(255,255,255,0.28); }
 .card h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; line-height: 1.3; }
@@ -96,8 +97,33 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px 16px 140px; }
 .dots { display: flex; gap: 6px; flex-wrap: wrap; }
 .dot { width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.15); display: grid; place-items: center; color: var(--bg); }
 .dot[aria-pressed="true"] { border: 2px solid var(--text); }
+.pinmark { float: right; margin: -2px -4px 0 8px; color: var(--accent); }
 .labelrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .newlabel { height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid rgba(242,193,78,0.5); background: rgba(0,0,0,0.25); outline: none; }
+.layout { max-width: 1180px; margin: 0 auto; display: flex; gap: 24px; padding: 16px 16px 140px; }
+.side { flex: none; width: 220px; position: sticky; top: 84px; align-self: flex-start; display: flex; flex-direction: column; gap: 2px; }
+.side h3 { margin: 18px 12px 6px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.navitem { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border: 0; border-radius: 12px; background: transparent; color: var(--secondary); text-align: left; font-size: 15px; }
+.navitem:hover { background: rgba(255,255,255,0.05); }
+.navitem[aria-current="true"] { background: rgba(255,255,255,0.09); color: var(--text); }
+.navitem .n { margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.navitem svg { flex: none; }
+.content { flex: 1; min-width: 0; }
+.content > h2 { margin: 4px 4px 14px; font-size: 22px; font-weight: 600; }
+.section { margin: 6px 4px 10px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.search { flex: 1; min-width: 0; max-width: 460px; height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid rgba(255,255,255,0.10); background: rgba(255,255,255,0.06); outline: none; }
+.search:focus { border-color: rgba(242,193,78,0.5); }
+.mchips { display: none; }
+@media (max-width: 860px) {
+  .side { display: none; }
+  .mchips { display: flex; }
+  .layout { padding-top: 12px; }
+  header.bar h1 { flex: none; }
+  header.bar .grow { display: none; }
+}
+.edlabels { display: flex; gap: 8px; flex-wrap: wrap; margin: -4px 0 14px; }
+.edlabels .chip { height: 32px; font-size: 13px; }
+.chip.add { color: var(--muted); border-style: dashed; }
 .status { position: fixed; right: 16px; bottom: 96px; color: var(--muted); font-size: 12px; z-index: 4; }
 </style>
 </head>
@@ -115,7 +141,8 @@ const sb = createClient('https://ruiswtdduencfkbhobmh.supabase.co', 'sb_publisha
 const COLORS = [null, '#F2C14E', '#E8716B', '#E58FB0', '#A98BF0', '#7FB2F0', '#6FD1C4', '#8FD1A8'];
 const COLOR_NAMES = ['No colour', 'Amber', 'Coral', 'Pink', 'Violet', 'Blue', 'Teal', 'Green'];
 const app = document.getElementById('app');
-let user = null, notes = new Map(), filter = null, openId = null, showStyle = false, showTicked = false;
+let user = null, notes = new Map(), filter = null, query = '', openId = null, showStyle = false, showTicked = false;
+const pending = new Set(); // notes with unsaved changes; cloud updates for them wait
 let lastId = 0;
 const newId = () => { const t = Date.now(); lastId = t > lastId ? t : lastId + 1; return lastId; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -127,30 +154,40 @@ const svg = {
   check: '<svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="#0B0E14" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   x: '<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
   plus: '<svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  pin: '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6l-1 5.5 3.5 3.5V14h-11v-1.5L10 9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 14v6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  pinOn: '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6l-1 5.5 3.5 3.5V14h-11v-1.5L10 9z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 14v6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  notes: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4V19a1.5 1.5 0 01-1.5 1.5h-9.5A1.5 1.5 0 015.5 19V5A1.5 1.5 0 017 3.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+  tag: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.2V4.5a1 1 0 011-1h7.7l8.3 8.3-8.7 8.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/></svg>',
   chev: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
 /* ---------- data ---------- */
 function rowToNote(r) {
   return { id: Number(r.id), kind: r.kind, title: r.title || '', body: r.body || '', items: r.items || [],
-           color: r.color || 0, labels: r.labels || [], updated: Number(r.updated) };
+           color: r.color || 0, labels: r.labels || [], pinned: !!r.pinned, updated: Number(r.updated) };
 }
 async function load() {
   const { data, error } = await sb.from('notes_app').select('*').eq('deleted', false);
   if (error) return setStatus('Could not load notes');
-  notes = new Map(data.map((r) => [Number(r.id), rowToNote(r)]));
-  render();
+  const next = new Map(data.map((r) => [Number(r.id), rowToNote(r)]));
+  pending.forEach((id) => { if (notes.has(id)) next.set(id, notes.get(id)); });
+  notes = next;
+  render(openId == null);
 }
 const saveTimers = new Map();
 function save(n, now = false) {
-  n.updated = Date.now();
+  n.updated = Date.now(); // for sorting until the server sends its own stamp back
+  pending.add(n.id);
   clearTimeout(saveTimers.get(n.id));
   const push = async () => {
+    saveTimers.delete(n.id);
     setStatus('Saving...');
-    const { error } = await sb.from('notes_app').upsert({
+    const { data, error } = await sb.from('notes_app').upsert({
       user_id: user.id, id: n.id, kind: n.kind, title: n.title, body: n.body, items: n.items,
-      color: n.color, labels: n.labels, updated: n.updated, deleted: false,
-    }, { onConflict: 'user_id,id' });
+      color: n.color, labels: n.labels, pinned: !!n.pinned, updated: 0, deleted: false,
+    }, { onConflict: 'user_id,id' }).select('updated').single();
+    if (!saveTimers.has(n.id)) pending.delete(n.id);
+    if (data) n.updated = Number(data.updated);
     setStatus(error ? 'Not saved. Check your connection' : 'Saved');
   };
   if (now) push(); else saveTimers.set(n.id, setTimeout(push, 600));
@@ -158,7 +195,7 @@ function save(n, now = false) {
 async function remove(id) {
   notes.delete(id);
   const { error } = await sb.from('notes_app').upsert({
-    user_id: user.id, id, kind: 'TEXT', title: '', body: '', items: [], color: 0, labels: [], updated: Date.now(), deleted: true,
+    user_id: user.id, id, kind: 'TEXT', title: '', body: '', items: [], color: 0, labels: [], pinned: false, updated: 0, deleted: true,
   }, { onConflict: 'user_id,id' });
   setStatus(error ? 'Delete not saved' : 'Deleted');
 }
@@ -233,24 +270,45 @@ function render(withEditor = true) {
   if (!user) return renderLogin();
   const labels = allLabels();
   if (filter && !labels.some((l) => l.toLowerCase() === filter.toLowerCase())) filter = null;
+  const hasLabel = (n, l) => n.labels.some((x) => x.toLowerCase() === l.toLowerCase());
+  const q = query.trim().toLowerCase();
   const list = [...notes.values()]
-    .filter((n) => !filter || n.labels.some((l) => l.toLowerCase() === filter.toLowerCase()))
+    .filter((n) => q || !filter || hasLabel(n, filter))
+    .filter((n) => !q || [n.title, n.body, ...n.items.map((i) => i.text), ...n.labels].join(' ').toLowerCase().includes(q))
     .sort((a, b) => b.updated - a.updated);
+  const pinned = list.filter((n) => n.pinned), others = list.filter((n) => !n.pinned);
+  const heading = q ? 'Search' : filter ? filter : 'All notes';
+  const searchFocused = document.activeElement?.id === 'search';
+  const caret = searchFocused ? document.activeElement.selectionStart : null;
 
   app.innerHTML = `
   <header class="bar frost">
     <h1>Notes</h1>
-    <span class="count">${notes.size === 1 ? '1 note' : notes.size + ' notes'}</span>
+    <label class="sr" for="search">Search notes</label>
+    <input class="search" id="search" type="search" placeholder="Search" value="${esc(query)}" autocomplete="off">
+    <span class="grow"></span>
     <button class="textbtn" id="signout">Sign out</button>
   </header>
-  <main>
-    ${labels.length ? `<div class="chips" role="toolbar" aria-label="Filter by label">
-      <button class="chip" data-filter="" aria-pressed="${!filter}">All</button>
-      ${labels.map((l) => `<button class="chip" data-filter="${esc(l)}" aria-pressed="${filter?.toLowerCase() === l.toLowerCase()}">${esc(l)}</button>`).join('')}
-    </div>` : ''}
-    ${list.length ? `<div class="grid">${list.map(cardHtml).join('')}</div>`
-      : `<div class="empty"><strong>Nothing jotted yet</strong>Take a note below, or start a checklist</div>`}
-  </main>
+  <div class="layout">
+    <nav class="side" aria-label="Labels">
+      <button class="navitem" data-filter="" aria-current="${!filter}">${svg.notes}All notes<span class="n">${notes.size}</span></button>
+      ${labels.length ? '<h3>Labels</h3>' : ''}
+      ${labels.map((l) => `<button class="navitem" data-filter="${esc(l)}" aria-current="${filter?.toLowerCase() === l.toLowerCase()}">${svg.tag}${esc(l)}<span class="n">${[...notes.values()].filter((n) => hasLabel(n, l)).length}</span></button>`).join('')}
+    </nav>
+    <section class="content">
+      ${labels.length ? `<div class="chips mchips" role="toolbar" aria-label="Filter by label">
+        <button class="chip" data-filter="" aria-pressed="${!filter}">All</button>
+        ${labels.map((l) => `<button class="chip" data-filter="${esc(l)}" aria-pressed="${filter?.toLowerCase() === l.toLowerCase()}">${esc(l)}</button>`).join('')}
+      </div>` : ''}
+      <h2>${esc(heading)}</h2>
+      ${pinned.length ? `<div class="section">Pinned</div><div class="grid">${pinned.map(cardHtml).join('')}</div>` : ''}
+      ${pinned.length && others.length ? '<div class="section">Others</div>' : ''}
+      ${others.length ? `<div class="grid">${others.map(cardHtml).join('')}</div>` : ''}
+      ${!list.length ? `<div class="empty">${notes.size
+          ? `<strong>Nothing here</strong>${q ? 'No note matches that search' : 'No notes with this label yet'}`
+          : '<strong>Nothing jotted yet</strong>Take a note below, or start a checklist'}</div>` : ''}
+    </section>
+  </div>
   <div class="dock frost">
     <button class="take" id="newText">Take a note</button>
     <button class="list" id="newList" aria-label="New checklist">${svg.list}</button>
@@ -260,10 +318,12 @@ function render(withEditor = true) {
   document.getElementById('signout').onclick = () => sb.auth.signOut();
   document.getElementById('newText').onclick = () => create('TEXT');
   document.getElementById('newList').onclick = () => create('LIST');
+  const search = document.getElementById('search');
+  search.oninput = () => { query = search.value; render(false); };
+  if (searchFocused) { search.focus(); search.setSelectionRange(caret, caret); }
   app.querySelectorAll('[data-filter]').forEach((b) => b.onclick = () => {
-    const f = b.dataset.filter || null;
-    filter = filter && f && filter.toLowerCase() === f.toLowerCase() ? null : f;
-    render();
+    filter = b.dataset.filter || null;
+    render(false);
   });
   app.querySelectorAll('.card').forEach((c) => c.onclick = () => openNote(Number(c.dataset.id)));
   if (openId == null) document.querySelector('.overlay')?.remove();
@@ -290,7 +350,7 @@ function cardHtml(n) {
 
 /* ---------- editor ---------- */
 function create(kind) {
-  const n = { id: newId(), kind, title: '', body: '', items: [], color: 0, labels: [], updated: Date.now() };
+  const n = { id: newId(), kind, title: '', body: '', items: [], color: 0, labels: filter ? [filter] : [], pinned: false, updated: Date.now() };
   notes.set(n.id, n);
   openNote(n.id, true);
 }
@@ -323,13 +383,17 @@ function renderEditor(isNew = false) {
     <div class="ed-top">
       <button class="icon" id="close" aria-label="Back">${svg.back}</button>
       <span style="flex:1"></span>
+      <button class="icon" id="pinBtn" aria-label="${n.pinned ? 'Unpin' : 'Pin'}" aria-pressed="${!!n.pinned}">${n.pinned ? svg.pinOn : svg.pin}</button>
       <button class="icon" id="styleBtn" aria-label="Colour and labels" aria-pressed="${showStyle}">${svg.palette}</button>
       <button class="icon" id="del" aria-label="Delete note">${svg.trash}</button>
     </div>
     <div class="ed-inner">
       <label class="sr" for="title">Title</label>
       <input class="title" id="title" placeholder="Title" value="${esc(n.title)}" autocomplete="off">
-      ${showStyle ? styleHtml(n) : ''}
+      ${showStyle ? styleHtml(n) : `<div class="edlabels">
+        ${n.labels.map((l) => `<button class="chip" data-open-style>${esc(l)}</button>`).join('')}
+        <button class="chip add" data-open-style>${n.labels.length ? 'Edit labels' : '+ Add label'}</button>
+      </div>`}
       ${n.kind === 'TEXT'
         ? `<label class="sr" for="bodytext">Note</label><textarea class="bodytext" id="bodytext" placeholder="Note">${esc(n.body)}</textarea>`
         : `<div id="items"></div>`}
@@ -339,6 +403,8 @@ function renderEditor(isNew = false) {
   ov.onclick = (e) => { if (e.target === ov) closeNote(); };
   ov.querySelector('#close').onclick = closeNote;
   ov.querySelector('#styleBtn').onclick = () => { showStyle = !showStyle; renderEditor(); };
+  ov.querySelectorAll('[data-open-style]').forEach((b) => b.onclick = () => { showStyle = true; renderEditor(); document.getElementById('newLabel')?.focus(); });
+  ov.querySelector('#pinBtn').onclick = () => { n.pinned = !n.pinned; save(n, true); render(); };
   ov.querySelector('#del').onclick = () => {
     if (confirm(n.title ? `Delete "${n.title}"?` : 'Delete this note?')) { remove(n.id); openId = null; ov.remove(); render(); }
   };
@@ -442,8 +508,8 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openId !
 function listen() {
   sb.channel('notes_app').on('postgres_changes', { event: '*', schema: 'public', table: 'notes_app' }, ({ new: r }) => {
     if (!r || r.id == null) return;
-    const id = Number(r.id), cur = notes.get(id);
-    if (cur && Number(r.updated) <= cur.updated) return;
+    const id = Number(r.id);
+    if (pending.has(id)) return; // our own unsaved change wins; it will be sent shortly
     if (r.deleted) notes.delete(id); else notes.set(id, rowToNote(r));
     if (openId === id) {
       const editing = document.activeElement && document.querySelector('.overlay')?.contains(document.activeElement);
@@ -464,7 +530,7 @@ sb.auth.onAuthStateChange((event, session) => {
   if (!user) { notes = new Map(); openId = null; document.querySelector('.overlay')?.remove(); return renderLogin(); }
   if (was !== user.id) { load(); listen(); }
 });
-window.addEventListener('focus', () => { if (user && openId == null) load(); });
+window.addEventListener('focus', () => { if (user && openId == null && document.activeElement?.id !== 'search') load(); });
 </script>
 </body>
 </html>

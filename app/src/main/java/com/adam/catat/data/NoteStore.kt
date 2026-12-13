@@ -31,6 +31,7 @@ data class Note(
     /** 0 = no colour, otherwise an index into the app's colour palette. */
     val color: Int = 0,
     val labels: List<String> = emptyList(),
+    val pinned: Boolean = false,
 ) {
     val isEmpty: Boolean get() = title.isBlank() && items.isEmpty() && body.isBlank()
     val openItems: List<Item> get() = items.filter { !it.done }
@@ -54,6 +55,9 @@ object NoteStore {
 
     /** Notes deleted on this phone that the cloud hasn't heard about yet: id -> when. */
     private val tombstones = HashMap<Long, Long>()
+
+    /** Notes changed on this phone that haven't been sent to the cloud yet. */
+    private val dirty = HashSet<Long>()
 
     @Synchronized
     fun init(context: Context) {
@@ -88,7 +92,12 @@ object NoteStore {
         transform: (List<Note>) -> List<Note>,
     ) {
         init(context)
-        val next = transform(_notes.value)
+        val before = _notes.value
+        val next = transform(before)
+        if (!fromSync) {
+            val old = before.associateBy { it.id }
+            next.forEach { n -> if (old[n.id] != n) dirty.add(n.id) }
+        }
         _notes.value = next
         saveJob?.cancel()
         if (now) {
@@ -108,30 +117,41 @@ object NoteStore {
     }
 
     /** What sync needs: the notes and the pending deletions. */
-    @Synchronized
-    fun snapshot(): Pair<List<Note>, Map<Long, Long>> = _notes.value to HashMap(tombstones)
+    data class Snapshot(val notes: List<Note>, val tombstones: Map<Long, Long>, val dirty: Set<Long>)
 
-    /** Bring in changes from the cloud, only where they are newer than what's on the phone. */
-    fun applyRemote(context: Context, upserts: List<Note>, removals: Map<Long, Long>) {
+    @Synchronized
+    fun snapshot(): Snapshot = Snapshot(_notes.value, HashMap(tombstones), HashSet(dirty))
+
+    /** Bring in cloud changes. Notes changed on the phone since the last sync are left alone. */
+    @Synchronized
+    fun applyRemote(context: Context, upserts: List<Note>, removals: Set<Long>) {
         if (upserts.isEmpty() && removals.isEmpty()) return
         update(context, now = true, fromSync = true) { list ->
             val byId = LinkedHashMap<Long, Note>()
             list.forEach { byId[it.id] = it }
-            removals.forEach { (id, at) ->
-                val cur = byId[id]
-                if (cur != null && cur.updated <= at) byId.remove(id)
-            }
-            upserts.forEach { r ->
-                val cur = byId[r.id]
-                if (cur == null || r.updated > cur.updated) byId[r.id] = r
-            }
+            removals.forEach { id -> if (id !in dirty) byId.remove(id) }
+            upserts.forEach { r -> if (r.id !in dirty && r.id !in tombstones) byId[r.id] = r }
             byId.values.toList()
         }
     }
 
+    /** After a push: keep the server's timestamps, and stop tracking notes that haven't changed since. */
     @Synchronized
-    fun clearTombstones(ids: Collection<Long>) {
-        ids.forEach { tombstones.remove(it) }
+    fun confirmPushed(context: Context, pushed: List<Note>, serverUpdated: Map<Long, Long>, tombIds: Collection<Long>) {
+        tombIds.forEach { tombstones.remove(it) }
+        val sent = pushed.associateBy { it.id }
+        val done = HashSet<Long>()
+        update(context, now = true, fromSync = true) { list ->
+            list.map { n ->
+                val p = sent[n.id]
+                val stamp = serverUpdated[n.id]
+                if (p != null && p == n && stamp != null) {
+                    done.add(n.id)
+                    n.copy(updated = stamp)
+                } else n
+            }
+        }
+        dirty.removeAll(done)
         writeNow(_notes.value)
     }
 
@@ -153,13 +173,18 @@ object NoteStore {
     }
 
     fun delete(context: Context, id: Long) {
-        synchronized(this) { tombstones[id] = System.currentTimeMillis() }
+        synchronized(this) {
+            tombstones[id] = System.currentTimeMillis()
+            dirty.remove(id)
+        }
         update(context, true) { list -> list.filter { it.id != id } }
     }
 
     fun setTitle(context: Context, id: Long, title: String) = edit(context, id) { it.copy(title = title) }
 
     fun setBody(context: Context, id: Long, body: String) = edit(context, id) { it.copy(body = body) }
+
+    fun togglePin(context: Context, id: Long) = edit(context, id, true) { it.copy(pinned = !it.pinned) }
 
     fun setColor(context: Context, id: Long, color: Int) = edit(context, id, true) { it.copy(color = color) }
 
@@ -231,6 +256,7 @@ object NoteStore {
             o.put("items", items)
             o.put("color", n.color)
             o.put("labels", JSONArray(n.labels))
+            o.put("pinned", n.pinned)
             arr.put(o)
         }
         val root = JSONObject()
@@ -239,6 +265,7 @@ object NoteStore {
         val dead = JSONArray()
         tombstones.forEach { (id, at) -> dead.put(JSONObject().put("id", id).put("at", at)) }
         root.put("deleted", dead)
+        root.put("dirty", JSONArray(dirty.toList()))
         return root.toString()
     }
 
@@ -250,6 +277,7 @@ object NoteStore {
                 tombstones[o.getLong("id")] = o.getLong("at")
             }
         }
+        rootObj.optJSONArray("dirty")?.let { d -> for (k in 0 until d.length()) dirty.add(d.getLong(k)) }
         val arr = rootObj.optJSONArray("notes") ?: return emptyList()
         val out = ArrayList<Note>()
         for (k in 0 until arr.length()) {
@@ -272,6 +300,7 @@ object NoteStore {
                     updated = o.optLong("updated"),
                     color = o.optInt("color", 0),
                     labels = o.optJSONArray("labels")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+                    pinned = o.optBoolean("pinned"),
                 )
             )
         }
