@@ -1,6 +1,7 @@
 package com.adam.catat.data
 
 import android.content.Context
+import com.adam.catat.sync.Sync
 import com.adam.catat.widget.NoteWidget
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.CoroutineScope
@@ -51,6 +52,9 @@ object NoteStore {
     private var widgetJob: Job? = null
     private var lastId = 0L
 
+    /** Notes deleted on this phone that the cloud hasn't heard about yet: id -> when. */
+    private val tombstones = HashMap<Long, Long>()
+
     @Synchronized
     fun init(context: Context) {
         if (file != null) return
@@ -77,7 +81,12 @@ object NoteStore {
 
     /** now = write to disk straight away (taps). Otherwise wait a moment (typing). */
     @Synchronized
-    private fun update(context: Context, now: Boolean, transform: (List<Note>) -> List<Note>) {
+    private fun update(
+        context: Context,
+        now: Boolean,
+        fromSync: Boolean = false,
+        transform: (List<Note>) -> List<Note>,
+    ) {
         init(context)
         val next = transform(_notes.value)
         _notes.value = next
@@ -95,6 +104,35 @@ object NoteStore {
             delay(if (now) 50 else 700)
             appContext?.let { ctx -> runCatching { NoteWidget().updateAll(ctx) } }
         }
+        if (!fromSync) appContext?.let { Sync.schedule(it) }
+    }
+
+    /** What sync needs: the notes and the pending deletions. */
+    @Synchronized
+    fun snapshot(): Pair<List<Note>, Map<Long, Long>> = _notes.value to HashMap(tombstones)
+
+    /** Bring in changes from the cloud, only where they are newer than what's on the phone. */
+    fun applyRemote(context: Context, upserts: List<Note>, removals: Map<Long, Long>) {
+        if (upserts.isEmpty() && removals.isEmpty()) return
+        update(context, now = true, fromSync = true) { list ->
+            val byId = LinkedHashMap<Long, Note>()
+            list.forEach { byId[it.id] = it }
+            removals.forEach { (id, at) ->
+                val cur = byId[id]
+                if (cur != null && cur.updated <= at) byId.remove(id)
+            }
+            upserts.forEach { r ->
+                val cur = byId[r.id]
+                if (cur == null || r.updated > cur.updated) byId[r.id] = r
+            }
+            byId.values.toList()
+        }
+    }
+
+    @Synchronized
+    fun clearTombstones(ids: Collection<Long>) {
+        ids.forEach { tombstones.remove(it) }
+        writeNow(_notes.value)
     }
 
     @Synchronized
@@ -114,7 +152,10 @@ object NoteStore {
         return id
     }
 
-    fun delete(context: Context, id: Long) = update(context, true) { list -> list.filter { it.id != id } }
+    fun delete(context: Context, id: Long) {
+        synchronized(this) { tombstones[id] = System.currentTimeMillis() }
+        update(context, true) { list -> list.filter { it.id != id } }
+    }
 
     fun setTitle(context: Context, id: Long, title: String) = edit(context, id) { it.copy(title = title) }
 
@@ -195,11 +236,21 @@ object NoteStore {
         val root = JSONObject()
         root.put("version", 1)
         root.put("notes", arr)
+        val dead = JSONArray()
+        tombstones.forEach { (id, at) -> dead.put(JSONObject().put("id", id).put("at", at)) }
+        root.put("deleted", dead)
         return root.toString()
     }
 
     private fun parse(text: String): List<Note> {
-        val arr = JSONObject(text).optJSONArray("notes") ?: return emptyList()
+        val rootObj = JSONObject(text)
+        rootObj.optJSONArray("deleted")?.let { d ->
+            for (k in 0 until d.length()) {
+                val o = d.getJSONObject(k)
+                tombstones[o.getLong("id")] = o.getLong("at")
+            }
+        }
+        val arr = rootObj.optJSONArray("notes") ?: return emptyList()
         val out = ArrayList<Note>()
         for (k in 0 until arr.length()) {
             val o = arr.getJSONObject(k)

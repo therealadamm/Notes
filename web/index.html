@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0E14">
+<meta name="robots" content="noindex">
+<title>Notes</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root {
+  --bg: #0B0E14; --text: #EEF1F6; --soft: #C9CFD9; --secondary: #A9B0BD; --muted: #8A93A3; --faint: #6B7383;
+  --accent: #F2C14E; --on-accent: #1A1405; --danger: #E8716B; --sheet: #1A202B;
+  --edge: rgba(255,255,255,0.14); --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+body { min-height: 100vh; }
+.room { position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60vmax 60vmax at 92% 4%, rgba(242,193,78,0.20), transparent 60%),
+    radial-gradient(70vmax 70vmax at 0% 48%, rgba(79,127,224,0.18), transparent 60%),
+    radial-gradient(55vmax 55vmax at 96% 96%, rgba(196,111,160,0.14), transparent 60%),
+    var(--bg); }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color 150ms ease, color 150ms ease, transform 120ms ease; }
+button:active { transform: scale(0.97); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.glass { background: linear-gradient(rgba(255,255,255,0.10), rgba(255,255,255,0.06)); border: 1px solid var(--edge); border-top-color: rgba(255,255,255,0.22); }
+.frost { background: rgba(11,14,20,0.55); backdrop-filter: blur(26px) saturate(1.4); -webkit-backdrop-filter: blur(26px) saturate(1.4); border: 1px solid var(--edge); border-top-color: rgba(255,255,255,0.20); }
+
+/* Sign in */
+.login { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.login form { width: min(380px, 100%); padding: 28px; border-radius: 28px; display: flex; flex-direction: column; gap: 14px; }
+.login h1 { margin: 0 0 4px; font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
+.login p { margin: 0 0 8px; color: var(--secondary); font-size: 15px; }
+.field { height: 50px; padding: 0 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.12); background: rgba(0,0,0,0.25); outline: none; }
+.field:focus { border-color: rgba(242,193,78,0.6); }
+.primary { height: 50px; border: 0; border-radius: 16px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.primary:disabled { opacity: 0.6; }
+.error { color: var(--danger); font-size: 14px; min-height: 20px; }
+
+/* App */
+header.bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 14px max(20px, calc((100vw - 1100px) / 2)); border-width: 0 0 1px; }
+header.bar h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; flex: 1; }
+.count { color: var(--muted); font-size: 14px; }
+.textbtn { height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.06); color: var(--secondary); font-size: 14px; }
+main { max-width: 1100px; margin: 0 auto; padding: 16px 16px 140px; }
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 14px; scrollbar-width: none; }
+.chip { flex: none; height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.07); color: var(--secondary); font-size: 14px; font-weight: 500; }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: transparent; }
+.grid { columns: 2 200px; column-gap: 12px; }
+.card { display: block; width: 100%; break-inside: avoid; margin: 0 0 12px; padding: 16px; border-radius: 22px; text-align: left; transition: transform 150ms var(--ease), border-color 150ms ease; }
+.card:hover { border-color: rgba(255,255,255,0.28); }
+.card h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; line-height: 1.3; }
+.card .body { color: var(--soft); font-size: 14px; white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 9; -webkit-box-orient: vertical; overflow: hidden; }
+.card .row { display: flex; gap: 8px; align-items: flex-start; color: var(--soft); font-size: 14px; margin: 4px 0; }
+.mini { flex: none; width: 13px; height: 13px; margin-top: 3px; border-radius: 4px; border: 1.5px solid var(--faint); }
+.meta { margin-top: 8px; color: var(--muted); font-size: 12px; }
+.labels { margin-top: 8px; color: var(--secondary); font-size: 12px; }
+.empty { text-align: center; color: var(--muted); padding: 80px 20px; }
+.empty strong { display: block; color: var(--text); font-size: 20px; font-weight: 600; margin-bottom: 6px; }
+.dock { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(560px, calc(100vw - 28px)); display: flex; gap: 8px; padding: 8px; border-radius: 30px; z-index: 5; }
+.dock .take { flex: 1; height: 52px; border: 0; border-radius: 22px; background: transparent; color: var(--muted); text-align: left; padding: 0 16px; font-size: 16px; }
+.dock .take:hover { background: rgba(255,255,255,0.05); }
+.dock .list { width: 52px; height: 52px; border: 0; border-radius: 22px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; }
+
+/* Editor */
+.overlay { position: fixed; inset: 0; z-index: 10; background: rgba(5,7,10,0.5); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: flex; justify-content: center; align-items: flex-start; padding: 5vh 12px; overflow-y: auto; animation: fade 160ms ease; }
+.editor { width: min(680px, 100%); border-radius: 28px; padding: 8px 8px 24px; animation: rise 220ms var(--ease); }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .overlay, .editor { animation: none; } }
+.ed-top { display: flex; align-items: center; gap: 4px; }
+.icon { width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; color: var(--secondary); display: grid; place-items: center; }
+.icon:hover { background: rgba(255,255,255,0.07); }
+.icon[aria-pressed="true"] { color: var(--accent); }
+.ed-inner { padding: 4px 16px 0 20px; }
+.title { width: 100%; border: 0; background: transparent; outline: none; font-size: 28px; font-weight: 600; padding: 4px 0 12px; }
+.title::placeholder, .bodytext::placeholder, .add input::placeholder { color: var(--faint); }
+.bodytext { width: 100%; min-height: 300px; border: 0; background: transparent; outline: none; resize: none; font-size: 17px; line-height: 1.55; overflow: hidden; }
+.item { display: flex; align-items: flex-start; gap: 6px; }
+.check { flex: none; width: 44px; height: 44px; margin-left: -10px; border: 0; background: transparent; display: grid; place-items: center; border-radius: 22px; }
+.box { width: 22px; height: 22px; border-radius: 7px; border: 1.6px solid var(--muted); display: grid; place-items: center; transition: background-color 150ms ease; }
+.done .box { background: var(--secondary); border-color: transparent; }
+.item input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 17px; padding: 10px 0; }
+.done input { color: var(--muted); text-decoration: line-through; }
+.remove { flex: none; width: 40px; height: 44px; border: 0; background: transparent; color: var(--faint); border-radius: 20px; }
+.add { display: flex; align-items: center; gap: 6px; }
+.add span { width: 44px; height: 44px; margin-left: -10px; display: grid; place-items: center; color: var(--accent); }
+.add input { flex: 1; border: 0; background: transparent; outline: none; font-size: 17px; padding: 10px 0; }
+.ticked-toggle { margin: 14px 0 0 -10px; height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--muted); display: flex; align-items: center; gap: 6px; border-radius: 12px; }
+.style { margin: 0 0 16px; padding: 16px; border-radius: 20px; display: flex; flex-direction: column; gap: 10px; }
+.style small { color: var(--muted); font-size: 13px; }
+.dots { display: flex; gap: 6px; flex-wrap: wrap; }
+.dot { width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.15); display: grid; place-items: center; color: var(--bg); }
+.dot[aria-pressed="true"] { border: 2px solid var(--text); }
+.labelrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.newlabel { height: 44px; padding: 0 14px; border-radius: 14px; border: 1px solid rgba(242,193,78,0.5); background: rgba(0,0,0,0.25); outline: none; }
+.status { position: fixed; right: 16px; bottom: 96px; color: var(--muted); font-size: 12px; z-index: 4; }
+</style>
+</head>
+<body>
+<div class="room" aria-hidden="true"></div>
+<div id="app"></div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+// Same Supabase project as the phone app. The publishable key is meant to be public;
+// the database only lets your signed-in account see its own notes.
+const sb = createClient('https://ruiswtdduencfkbhobmh.supabase.co', 'sb_publishable_aejaLtlTh0B4R7dGgif_Yw_pvzDBG8J');
+
+const COLORS = [null, '#F2C14E', '#E8716B', '#E58FB0', '#A98BF0', '#7FB2F0', '#6FD1C4', '#8FD1A8'];
+const COLOR_NAMES = ['No colour', 'Amber', 'Coral', 'Pink', 'Violet', 'Blue', 'Teal', 'Green'];
+const app = document.getElementById('app');
+let user = null, notes = new Map(), filter = null, openId = null, showStyle = false, showTicked = false;
+let lastId = 0;
+const newId = () => { const t = Date.now(); lastId = t > lastId ? t : lastId + 1; return lastId; };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const svg = {
+  list: '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l1.8 1.8 3.2-3.4M4 15.5l1.8 1.8 3.2-3.4M12.5 7H20M12.5 16H20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  back: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  palette: '<svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5a8.5 8.5 0 100 17c1.2 0 1.9-.8 1.9-1.8 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8h2.1a3.7 3.7 0 003.7-3.7C20.5 6.9 16.7 3.5 12 3.5z" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="7.5" cy="11.5" r="1.2" fill="currentColor"/><circle cx="10" cy="7.8" r="1.2" fill="currentColor"/><circle cx="14.6" cy="7.8" r="1.2" fill="currentColor"/></svg>',
+  trash: '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  check: '<svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="#0B0E14" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  x: '<svg width="16" height="16" viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  plus: '<svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  chev: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+
+/* ---------- data ---------- */
+function rowToNote(r) {
+  return { id: Number(r.id), kind: r.kind, title: r.title || '', body: r.body || '', items: r.items || [],
+           color: r.color || 0, labels: r.labels || [], updated: Number(r.updated) };
+}
+async function load() {
+  const { data, error } = await sb.from('notes_app').select('*').eq('deleted', false);
+  if (error) return setStatus('Could not load notes');
+  notes = new Map(data.map((r) => [Number(r.id), rowToNote(r)]));
+  render();
+}
+const saveTimers = new Map();
+function save(n, now = false) {
+  n.updated = Date.now();
+  clearTimeout(saveTimers.get(n.id));
+  const push = async () => {
+    setStatus('Saving...');
+    const { error } = await sb.from('notes_app').upsert({
+      user_id: user.id, id: n.id, kind: n.kind, title: n.title, body: n.body, items: n.items,
+      color: n.color, labels: n.labels, updated: n.updated, deleted: false,
+    }, { onConflict: 'user_id,id' });
+    setStatus(error ? 'Not saved. Check your connection' : 'Saved');
+  };
+  if (now) push(); else saveTimers.set(n.id, setTimeout(push, 600));
+}
+async function remove(id) {
+  notes.delete(id);
+  const { error } = await sb.from('notes_app').upsert({
+    user_id: user.id, id, kind: 'TEXT', title: '', body: '', items: [], color: 0, labels: [], updated: Date.now(), deleted: true,
+  }, { onConflict: 'user_id,id' });
+  setStatus(error ? 'Delete not saved' : 'Deleted');
+}
+function setStatus(t) {
+  let el = document.querySelector('.status');
+  if (!el) return;
+  el.textContent = t;
+  clearTimeout(setStatus.t);
+  setStatus.t = setTimeout(() => { el.textContent = ''; }, 2500);
+}
+const allLabels = () => [...new Map([...notes.values()].flatMap((n) => n.labels).map((l) => [l.toLowerCase(), l])).values()]
+  .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
+
+/* ---------- sign in ---------- */
+function renderLogin(msg = '') {
+  app.innerHTML = `
+  <main class="login">
+    <form class="glass" id="login">
+      <h1>Notes</h1>
+      <p>Sign in with the same email and password as Pocket Reader.</p>
+      <label class="sr" for="email">Email</label>
+      <input class="field" id="email" type="email" autocomplete="username" placeholder="Email" required>
+      <label class="sr" for="pw">Password</label>
+      <input class="field" id="pw" type="password" autocomplete="current-password" placeholder="Password" required>
+      <div class="error" role="alert">${esc(msg)}</div>
+      <button class="primary" type="submit">Sign in</button>
+    </form>
+  </main>`;
+  document.getElementById('login').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button');
+    btn.disabled = true; btn.textContent = 'Signing in...';
+    const { error } = await sb.auth.signInWithPassword({ email: document.getElementById('email').value.trim(), password: document.getElementById('pw').value });
+    if (error) renderLogin(error.message.includes('Invalid') ? 'Wrong email or password' : error.message);
+  };
+}
+
+/* ---------- home ---------- */
+function render(withEditor = true) {
+  if (!user) return renderLogin();
+  const labels = allLabels();
+  if (filter && !labels.some((l) => l.toLowerCase() === filter.toLowerCase())) filter = null;
+  const list = [...notes.values()]
+    .filter((n) => !filter || n.labels.some((l) => l.toLowerCase() === filter.toLowerCase()))
+    .sort((a, b) => b.updated - a.updated);
+
+  app.innerHTML = `
+  <header class="bar frost">
+    <h1>Notes</h1>
+    <span class="count">${notes.size === 1 ? '1 note' : notes.size + ' notes'}</span>
+    <button class="textbtn" id="signout">Sign out</button>
+  </header>
+  <main>
+    ${labels.length ? `<div class="chips" role="toolbar" aria-label="Filter by label">
+      <button class="chip" data-filter="" aria-pressed="${!filter}">All</button>
+      ${labels.map((l) => `<button class="chip" data-filter="${esc(l)}" aria-pressed="${filter?.toLowerCase() === l.toLowerCase()}">${esc(l)}</button>`).join('')}
+    </div>` : ''}
+    ${list.length ? `<div class="grid">${list.map(cardHtml).join('')}</div>`
+      : `<div class="empty"><strong>Nothing jotted yet</strong>Take a note below, or start a checklist</div>`}
+  </main>
+  <div class="dock frost">
+    <button class="take" id="newText">Take a note</button>
+    <button class="list" id="newList" aria-label="New checklist">${svg.list}</button>
+  </div>
+  <div class="status" role="status" aria-live="polite"></div>`;
+
+  document.getElementById('signout').onclick = () => sb.auth.signOut();
+  document.getElementById('newText').onclick = () => create('TEXT');
+  document.getElementById('newList').onclick = () => create('LIST');
+  app.querySelectorAll('[data-filter]').forEach((b) => b.onclick = () => {
+    const f = b.dataset.filter || null;
+    filter = filter && f && filter.toLowerCase() === f.toLowerCase() ? null : f;
+    render();
+  });
+  app.querySelectorAll('.card').forEach((c) => c.onclick = () => openNote(Number(c.dataset.id)));
+  if (withEditor && openId != null) renderEditor();
+}
+function cardHtml(n) {
+  const c = COLORS[n.color];
+  const style = c ? `style="background:linear-gradient(${c}3d,${c}1c);border-color:${c}40;border-top-color:${c}8c"` : '';
+  let inner = '';
+  if (n.kind === 'LIST') {
+    const open = n.items.filter((i) => !i.done), ticked = n.items.length - open.length;
+    inner = open.slice(0, 6).map((i) => `<div class="row"><span class="mini"></span><span>${esc(i.text)}</span></div>`).join('');
+    const foot = [open.length > 6 ? `+${open.length - 6} more` : '', ticked ? `${ticked} ticked` : ''].filter(Boolean).join(' · ');
+    if (!n.items.length) inner = '<div class="meta">Empty list</div>';
+    else if (foot) inner += `<div class="meta">${foot}</div>`;
+  } else {
+    inner = `<div class="body">${esc(n.body) || '<span style="color:var(--muted)">Empty note</span>'}</div>`;
+  }
+  return `<button class="card glass" ${style} data-id="${n.id}">
+    ${n.title ? `<h2>${esc(n.title)}</h2>` : ''}${inner}
+    ${n.labels.length ? `<div class="labels">${n.labels.map(esc).join('  ·  ')}</div>` : ''}
+  </button>`;
+}
+
+/* ---------- editor ---------- */
+function create(kind) {
+  const n = { id: newId(), kind, title: '', body: '', items: [], color: 0, labels: [], updated: Date.now() };
+  notes.set(n.id, n);
+  openNote(n.id, true);
+}
+function openNote(id, isNew = false) {
+  openId = id; showStyle = false; showTicked = false;
+  renderEditor(isNew);
+}
+function closeNote() {
+  const n = notes.get(openId);
+  const add = document.getElementById('addItem');
+  if (n && add && add.value.trim()) { n.items.push({ id: newId(), text: add.value.trim(), done: false }); save(n, true); }
+  if (n) {
+    const empty = !n.title.trim() && !n.body.trim() && !n.items.length;
+    if (empty) { notes.delete(n.id); }
+    else if (saveTimers.has(n.id)) { clearTimeout(saveTimers.get(n.id)); save(n, true); }
+  }
+  openId = null;
+  render();
+}
+function renderEditor(isNew = false) {
+  document.querySelector('.overlay')?.remove();
+  const n = notes.get(openId);
+  if (!n) { openId = null; return; }
+  const c = COLORS[n.color];
+  const ov = document.createElement('div');
+  ov.className = 'overlay';
+  ov.innerHTML = `
+  <div class="editor frost" role="dialog" aria-modal="true" aria-label="Edit note" ${c ? `style="background:linear-gradient(${c}2e, rgba(11,14,20,0.6) 40%)"` : ''}>
+    <div class="ed-top">
+      <button class="icon" id="close" aria-label="Back">${svg.back}</button>
+      <span style="flex:1"></span>
+      <button class="icon" id="styleBtn" aria-label="Colour and labels" aria-pressed="${showStyle}">${svg.palette}</button>
+      <button class="icon" id="del" aria-label="Delete note">${svg.trash}</button>
+    </div>
+    <div class="ed-inner">
+      <label class="sr" for="title">Title</label>
+      <input class="title" id="title" placeholder="Title" value="${esc(n.title)}" autocomplete="off">
+      ${showStyle ? styleHtml(n) : ''}
+      ${n.kind === 'TEXT'
+        ? `<label class="sr" for="bodytext">Note</label><textarea class="bodytext" id="bodytext" placeholder="Note">${esc(n.body)}</textarea>`
+        : `<div id="items"></div>`}
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  ov.onclick = (e) => { if (e.target === ov) closeNote(); };
+  ov.querySelector('#close').onclick = closeNote;
+  ov.querySelector('#styleBtn').onclick = () => { showStyle = !showStyle; renderEditor(); };
+  ov.querySelector('#del').onclick = () => {
+    if (confirm(n.title ? `Delete "${n.title}"?` : 'Delete this note?')) { remove(n.id); openId = null; ov.remove(); render(); }
+  };
+  const title = ov.querySelector('#title');
+  title.oninput = () => { n.title = title.value; save(n); };
+  if (showStyle) wireStyle(ov, n);
+  if (n.kind === 'TEXT') {
+    const ta = ov.querySelector('#bodytext');
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+    grow();
+    ta.oninput = () => { n.body = ta.value; grow(); save(n); };
+    ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && continueList(ta)) { e.preventDefault(); n.body = ta.value; grow(); save(n); } };
+    if (isNew) ta.focus();
+  } else {
+    renderItems(n, isNew);
+  }
+}
+function renderItems(n, focusAdd = false) {
+  const box = document.getElementById('items');
+  const open = n.items.filter((i) => !i.done), ticked = n.items.filter((i) => i.done);
+  const row = (i) => `<div class="item ${i.done ? 'done' : ''}" data-id="${i.id}">
+      <button class="check" aria-label="${i.done ? 'Untick' : 'Tick'} ${esc(i.text)}"><span class="box">${i.done ? svg.check : ''}</span></button>
+      <label class="sr" for="it${i.id}">Item</label>
+      <input id="it${i.id}" value="${esc(i.text)}" autocomplete="off">
+      <button class="remove" aria-label="Remove ${esc(i.text)}">${svg.x}</button>
+    </div>`;
+  box.innerHTML = open.map(row).join('') + `
+    <div class="add"><span aria-hidden="true">${svg.plus}</span>
+      <label class="sr" for="addItem">Add item</label>
+      <input id="addItem" placeholder="Add item" autocomplete="off"></div>
+    ${ticked.length ? `<button class="ticked-toggle" id="tickedToggle" aria-expanded="${showTicked}">
+      <span style="transform:rotate(${showTicked ? 90 : 0}deg);display:grid;transition:transform 150ms ease">${svg.chev}</span>${ticked.length} ticked</button>` : ''}
+    ${showTicked ? ticked.map(row).join('') : ''}`;
+  box.querySelectorAll('.item').forEach((el) => {
+    const item = n.items.find((i) => i.id === Number(el.dataset.id));
+    el.querySelector('.check').onclick = () => { item.done = !item.done; save(n, true); renderItems(n); };
+    el.querySelector('.remove').onclick = () => { n.items = n.items.filter((i) => i !== item); save(n, true); renderItems(n); };
+    el.querySelector('input').oninput = (e) => { item.text = e.target.value; save(n); };
+  });
+  const add = document.getElementById('addItem');
+  add.onkeydown = (e) => {
+    if (e.key !== 'Enter' || !add.value.trim()) return;
+    n.items.push({ id: newId(), text: add.value.trim(), done: false });
+    save(n, true);
+    renderItems(n, true);
+  };
+  document.getElementById('tickedToggle')?.addEventListener('click', () => { showTicked = !showTicked; renderItems(n); });
+  if (focusAdd) add.focus();
+}
+function styleHtml(n) {
+  const labels = [...new Map([...allLabels(), ...n.labels].map((l) => [l.toLowerCase(), l])).values()];
+  return `<div class="style glass">
+    <small>Colour</small>
+    <div class="dots">${COLORS.map((c, i) => `<button class="dot" data-color="${i}" aria-label="${COLOR_NAMES[i]}" aria-pressed="${n.color === i}"
+      style="background:${c || 'rgba(255,255,255,0.08)'};${i === 0 ? 'color:var(--text)' : ''}">${n.color === i ? (i === 0 ? '<svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="#EEF1F6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : svg.check) : ''}</button>`).join('')}</div>
+    <small>Labels</small>
+    <div class="labelrow">${labels.map((l) => `<button class="chip" data-label="${esc(l)}" aria-pressed="${n.labels.some((x) => x.toLowerCase() === l.toLowerCase())}">${esc(l)}</button>`).join('')}
+      <label class="sr" for="newLabel">New label</label>
+      <input class="newlabel" id="newLabel" placeholder="New label, then Enter" autocomplete="off"></div>
+  </div>`;
+}
+function wireStyle(ov, n) {
+  ov.querySelectorAll('[data-color]').forEach((b) => b.onclick = () => { n.color = Number(b.dataset.color); save(n, true); render(); });
+  ov.querySelectorAll('[data-label]').forEach((b) => b.onclick = () => { toggleLabel(n, b.dataset.label); });
+  const nl = ov.querySelector('#newLabel');
+  nl.onkeydown = (e) => { if (e.key === 'Enter' && nl.value.trim()) toggleLabel(n, nl.value.trim(), true); };
+}
+function toggleLabel(n, l, onlyAdd = false) {
+  const has = n.labels.some((x) => x.toLowerCase() === l.toLowerCase());
+  if (has && onlyAdd) return renderEditor();
+  n.labels = has ? n.labels.filter((x) => x.toLowerCase() !== l.toLowerCase()) : [...n.labels, l];
+  save(n, true);
+  render();
+}
+
+/* "1. " -> "2. ", "a) " -> "b) ", "- " -> "- ". Enter on an empty item ends the list. */
+function continueList(ta) {
+  const { value: v, selectionStart: s, selectionEnd: e } = ta;
+  if (s !== e) return false;
+  const lineStart = v.lastIndexOf('\n', s - 1) + 1;
+  const line = v.slice(lineStart, s);
+  let m, next;
+  if ((m = line.match(/^(\s*)(\d+)([.)])\s+(.*)$/))) next = m[1] + (Number(m[2]) + 1) + m[3] + ' ';
+  else if ((m = line.match(/^(\s*)([a-yA-Y])([.)])\s+(.*)$/))) next = m[1] + String.fromCharCode(m[2].charCodeAt(0) + 1) + m[3] + ' ';
+  else if ((m = line.match(/^(\s*)([-•*])\s+(.*)$/))) next = m[1] + m[2] + ' ';
+  else return false;
+  const rest = m[m.length - 1];
+  if (!rest.trim()) {
+    ta.value = v.slice(0, lineStart) + v.slice(s);
+    ta.selectionStart = ta.selectionEnd = lineStart;
+  } else {
+    ta.value = v.slice(0, s) + '\n' + next + v.slice(s);
+    ta.selectionStart = ta.selectionEnd = s + 1 + next.length;
+  }
+  return true;
+}
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && openId != null) closeNote(); });
+
+/* ---------- live updates from the phone ---------- */
+function listen() {
+  sb.channel('notes_app').on('postgres_changes', { event: '*', schema: 'public', table: 'notes_app' }, ({ new: r }) => {
+    if (!r || r.id == null) return;
+    const id = Number(r.id), cur = notes.get(id);
+    if (cur && Number(r.updated) <= cur.updated) return;
+    if (r.deleted) notes.delete(id); else notes.set(id, rowToNote(r));
+    if (openId === id) {
+      const editing = document.activeElement && document.querySelector('.overlay')?.contains(document.activeElement);
+      if (!editing || r.deleted) { if (r.deleted) openId = null; render(); }
+    } else if (openId == null) {
+      render();
+    } else {
+      render(false);
+    }
+  }).subscribe();
+}
+
+sb.auth.onAuthStateChange((_event, session) => {
+  const was = user?.id;
+  user = session?.user ?? null;
+  if (!user) { notes = new Map(); openId = null; document.querySelector('.overlay')?.remove(); return renderLogin(); }
+  if (was !== user.id) { load(); listen(); }
+});
+window.addEventListener('focus', () => { if (user && openId == null) load(); });
+</script>
+</body>
+</html>

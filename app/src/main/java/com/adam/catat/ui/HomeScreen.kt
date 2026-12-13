@@ -8,6 +8,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.adam.catat.data.NoteStore
+import com.adam.catat.sync.Sync
+import com.adam.catat.sync.SyncState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,6 +73,8 @@ fun HomeScreen(
 ) {
     val glassState = remember { HazeState() }
     var confirm by remember { mutableStateOf<Note?>(null) }
+    var showAccount by remember { mutableStateOf(false) }
+    val syncState by Sync.state.collectAsState()
     var filter by rememberSaveable { mutableStateOf<String?>(null) }
     val labels = remember(notes) { NoteStore.allLabels(notes) }
     if (filter != null && labels.none { it.equals(filter, ignoreCase = true) }) filter = null
@@ -139,7 +144,7 @@ fun HomeScreen(
         // Top glass bar
         Row(
             Modifier.fillMaxWidth().glassBar(glassState, RoundedCornerShape(0.dp))
-                .statusBarsPadding().height(64.dp).padding(horizontal = 22.dp),
+                .statusBarsPadding().height(64.dp).padding(start = 22.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Notes", color = C.Text, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
@@ -150,7 +155,24 @@ fun HomeScreen(
                     color = C.Muted, fontSize = 13.sp,
                 )
             }
+            Box(
+                Modifier.padding(start = 6.dp).size(44.dp).clip(CircleShape)
+                    .clickable(onClickLabel = "Sync and account") { showAccount = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_cloud), contentDescription = "Sync and account",
+                    tint = when (syncState) {
+                        SyncState.Off -> C.Muted
+                        SyncState.Working -> C.Secondary
+                        is SyncState.Done -> C.Accent
+                        is SyncState.Failed -> C.Danger
+                    },
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
+        if (showAccount) AccountDialog { showAccount = false }
 
         // Floating glass capture bar
         Row(

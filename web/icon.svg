@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" >
+  <defs>
+    <radialGradient id="g" cx="54" cy="44" r="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F2C14E" stop-opacity="0.42"/>
+      <stop offset="0.55" stop-color="#F2C14E" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#F2C14E" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="c"><circle cx="54" cy="54" r="54"/></clipPath>
+  </defs>
+  <g clip-path="url(#c)">
+  <rect  fill="#0B0E14"/>
+  <rect  fill="url(#g)"/>
+  <!-- page with folded corner -->
+  <path d="M42,25 H61 L72,36 V63 a5,5 0 0 1 -5,5 H42 a5,5 0 0 1 -5,-5 V30 a5,5 0 0 1 5,-5 Z" fill="#FFFFFF"/>
+  <path d="M61,25 V32 a4,4 0 0 0 4,4 H72 Z" fill="#C9CFD9"/>
+  <!-- ticked row -->
+  <path d="M44,34 h6 a2,2 0 0 1 2,2 v6 a2,2 0 0 1 -2,2 h-6 a2,2 0 0 1 -2,-2 v-6 a2,2 0 0 1 2,-2 Z" fill="#F2C14E"/>
+  <path d="M44.4,39 l2.3,2.3 l3.9,-4.3" fill="none" stroke="#1A1405" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M56,39 h9" stroke="#9AA2B1" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- open row -->
+  <path d="M44,47.5 h6 a1.5,1.5 0 0 1 1.5,1.5 v6 a1.5,1.5 0 0 1 -1.5,1.5 h-6 a1.5,1.5 0 0 1 -1.5,-1.5 v-6 a1.5,1.5 0 0 1 1.5,-1.5 Z" fill="none" stroke="#9AA2B1" stroke-width="1.8"/>
+  <path d="M56,52 h11" stroke="#9AA2B1" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- free text line -->
+  <path d="M43,62 h17" stroke="#C9CFD9" stroke-width="2.6" stroke-linecap="round"/>
+  <!-- track -->
+  <path d="M37,75 h35" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M39,80 h5 M48,80 h5 M57,80 h5 M66,80 h4" stroke="#6B7383" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+</svg>

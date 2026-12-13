@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.adam.catat.data.Kind
 import com.adam.catat.data.NoteStore
+import com.adam.catat.sync.Sync
 import com.adam.catat.ui.CatatTheme
 import com.adam.catat.ui.HomeScreen
 import com.adam.catat.ui.NoteScreen
@@ -47,6 +48,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         intent.noteId()?.let { openRequest.value = it }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Sync.refreshState(this)
+        Sync.schedule(this, 0)
     }
 
     override fun onPause() {
