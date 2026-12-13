@@ -266,7 +266,8 @@ function render(withEditor = true) {
     render();
   });
   app.querySelectorAll('.card').forEach((c) => c.onclick = () => openNote(Number(c.dataset.id)));
-  if (withEditor && openId != null) renderEditor();
+  if (openId == null) document.querySelector('.overlay')?.remove();
+  else if (withEditor) renderEditor();
 }
 function cardHtml(n) {
   const c = COLORS[n.color];
@@ -307,6 +308,7 @@ function closeNote() {
     else if (saveTimers.has(n.id)) { clearTimeout(saveTimers.get(n.id)); save(n, true); }
   }
   openId = null;
+  document.querySelector('.overlay')?.remove();
   render();
 }
 function renderEditor(isNew = false) {
