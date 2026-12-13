@@ -1,3 +1,4 @@
+# Publishes web/ to therealadamm.github.io/Notes
 name: Publish website
 
 on:
