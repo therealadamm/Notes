@@ -88,6 +88,19 @@ main { max-width: 1100px; margin: 0 auto; padding: 16px 16px 140px; }
 .done .box { background: var(--secondary); border-color: transparent; }
 .item input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font-size: 17px; padding: 10px 0; }
 .done input { color: var(--muted); text-decoration: line-through; }
+.tool { flex: none; width: 34px; height: 44px; border: 0; background: transparent; color: var(--faint); border-radius: 12px; display: grid; place-items: center; opacity: 0; transition: opacity 150ms ease; }
+.item:hover .tool, .item:focus-within .tool, .tool.on { opacity: 1; }
+.tool:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+.tool:disabled { visibility: hidden; }
+.flag.on { color: var(--danger); }
+.item.urgent input { color: #FFD9D4; font-weight: 500; }
+@media (hover: none) { .tool { opacity: 1; } }
+.rdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); margin-top: 6px; box-shadow: 0 0 0 3px rgba(232,113,107,0.18); }
+.urgentbox { margin: 0 0 18px; padding: 14px 16px 8px; border-radius: 22px; background: linear-gradient(rgba(232,113,107,0.16), rgba(232,113,107,0.07)); border: 1px solid rgba(232,113,107,0.35); }
+.urgentbox h3 { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: #FFD9D4; display: flex; align-items: center; gap: 8px; }
+.urow { display: flex; align-items: center; gap: 6px; }
+.urow .text { flex: 1; min-width: 0; border: 0; background: none; text-align: left; padding: 10px 0; font-size: 15px; }
+.urow .from { color: var(--muted); font-size: 12px; margin-left: 6px; }
 .remove { flex: none; width: 40px; height: 44px; border: 0; background: transparent; color: var(--faint); border-radius: 20px; }
 .add { display: flex; align-items: center; gap: 6px; }
 .add span { width: 44px; height: 44px; margin-left: -10px; display: grid; place-items: center; color: var(--accent); }
@@ -159,6 +172,10 @@ const svg = {
   pinOn: '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3.5h6l-1 5.5 3.5 3.5V14h-11v-1.5L10 9z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 14v6.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   notes: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4 4V19a1.5 1.5 0 01-1.5 1.5h-9.5A1.5 1.5 0 015.5 19V5A1.5 1.5 0 017 3.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
   tag: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12.2V4.5a1 1 0 011-1h7.7l8.3 8.3-8.7 8.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8" cy="8" r="1.4" fill="currentColor"/></svg>',
+  up: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 10L8 5.5 12.5 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  down: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6L8 10.5 12.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  flag: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4.5M5 4.5h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  flagOn: '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h11l-2 4 2 4H5z" fill="currentColor"/><path d="M5 21V4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
   chev: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
@@ -274,6 +291,7 @@ function render(withEditor = true) {
         ${labels.map((l) => `<button class="chip" data-filter="${esc(l)}" aria-pressed="${filter?.toLowerCase() === l.toLowerCase()}">${esc(l)}</button>`).join('')}
       </div>` : ''}
       <h2>${esc(heading)}</h2>
+      ${!q ? urgentHtml(filter) : ''}
       ${pinned.length ? `<div class="section">Pinned</div><div class="grid">${pinned.map(cardHtml).join('')}</div>` : ''}
       ${pinned.length && others.length ? '<div class="section">Others</div>' : ''}
       ${others.length ? `<div class="grid">${others.map(cardHtml).join('')}</div>` : ''}
@@ -301,8 +319,30 @@ function render(withEditor = true) {
     render(false);
   });
   app.querySelectorAll('.card').forEach((c) => c.onclick = () => openNote(Number(c.dataset.id)));
+  app.querySelectorAll('.urow').forEach((r) => {
+    const n = notes.get(Number(r.dataset.note)), item = n?.items.find((i) => i.id === Number(r.dataset.item));
+    if (!item) return;
+    r.querySelector('.check').onclick = () => { item.done = true; save(n); render(false); };
+    r.querySelector('.text').onclick = () => openNote(n.id);
+  });
   if (openId == null) document.querySelector('.overlay')?.remove();
   else if (withEditor) renderEditor();
+}
+/* Everything flagged urgent and not done yet, from every list */
+function urgentHtml(label) {
+  const rows = [];
+  [...notes.values()].sort((a, b) => b.updated - a.updated).forEach((n) => {
+    if (label && !n.labels.some((x) => x.toLowerCase() === label.toLowerCase())) return;
+    n.items.forEach((i) => { if (i.urgent && !i.done) rows.push({ n, i }); });
+  });
+  if (!rows.length) return '';
+  return `<div class="urgentbox" role="region" aria-label="Urgent">
+    <h3><span class="rdot" style="margin:0"></span>Urgent · do today <span style="color:var(--muted);font-weight:400">${rows.length}</span></h3>
+    ${rows.map(({ n, i }) => `<div class="urow" data-note="${n.id}" data-item="${i.id}">
+      <button class="check" aria-label="Done: ${esc(i.text)}"><span class="box"></span></button>
+      <button class="text">${esc(i.text)}<span class="from">${esc(n.title || 'Untitled')}</span></button>
+    </div>`).join('')}
+  </div>`;
 }
 function cardHtml(n) {
   const c = COLORS[n.color];
@@ -310,7 +350,8 @@ function cardHtml(n) {
   let inner = '';
   if (n.kind === 'LIST') {
     const open = n.items.filter((i) => !i.done), ticked = n.items.length - open.length;
-    inner = open.slice(0, 6).map((i) => `<div class="row"><span class="mini"></span><span>${esc(i.text)}</span></div>`).join('');
+    const shown = [...open.filter((i) => i.urgent), ...open.filter((i) => !i.urgent)];
+    inner = shown.slice(0, 6).map((i) => `<div class="row">${i.urgent ? '<span class="rdot" style="margin:5px 2px 0 3px"></span>' : '<span class="mini"></span>'}<span${i.urgent ? ' style="color:#FFD9D4"' : ''}>${esc(i.text)}</span></div>`).join('');
     const foot = [open.length > 6 ? `+${open.length - 6} more` : '', ticked ? `${ticked} ticked` : ''].filter(Boolean).join(' · ');
     if (!n.items.length) inner = '<div class="meta">Empty list</div>';
     else if (foot) inner += `<div class="meta">${foot}</div>`;
@@ -399,10 +440,13 @@ function renderEditor(isNew = false) {
 function renderItems(n, focusAdd = false) {
   const box = document.getElementById('items');
   const open = n.items.filter((i) => !i.done), ticked = n.items.filter((i) => i.done);
-  const row = (i) => `<div class="item ${i.done ? 'done' : ''}" data-id="${i.id}">
+  const row = (i, k, arr) => `<div class="item ${i.done ? 'done' : ''} ${i.urgent && !i.done ? 'urgent' : ''}" data-id="${i.id}">
       <button class="check" aria-label="${i.done ? 'Untick' : 'Tick'} ${esc(i.text)}"><span class="box">${i.done ? svg.check : ''}</span></button>
       <label class="sr" for="it${i.id}">Item</label>
       <input id="it${i.id}" value="${esc(i.text)}" autocomplete="off">
+      ${i.done ? '' : `<button class="tool flag ${i.urgent ? 'on' : ''}" title="${i.urgent ? 'Not urgent' : 'Mark urgent'}" aria-pressed="${!!i.urgent}" aria-label="${i.urgent ? 'Unmark urgent' : 'Mark urgent'}: ${esc(i.text)}">${i.urgent ? svg.flagOn : svg.flag}</button>
+      <button class="tool up" title="Move up" aria-label="Move up: ${esc(i.text)}" ${k === 0 ? 'disabled' : ''}>${svg.up}</button>
+      <button class="tool down" title="Move down" aria-label="Move down: ${esc(i.text)}" ${k === arr.length - 1 ? 'disabled' : ''}>${svg.down}</button>`}
       <button class="remove" aria-label="Remove ${esc(i.text)}">${svg.x}</button>
     </div>`;
   box.innerHTML = open.map(row).join('') + `
@@ -417,6 +461,22 @@ function renderItems(n, focusAdd = false) {
     el.querySelector('.check').onclick = () => { item.done = !item.done; save(n, true); renderItems(n); };
     el.querySelector('.remove').onclick = () => { n.items = n.items.filter((i) => i !== item); save(n, true); renderItems(n); };
     el.querySelector('input').oninput = (e) => { item.text = e.target.value; save(n); };
+    el.querySelector('.flag')?.addEventListener('click', () => { item.urgent = !item.urgent; save(n, true); renderItems(n); });
+    // Move among the open items; ticked items keep their place
+    const move = (dir) => {
+      const openIds = n.items.filter((i) => !i.done).map((i) => i.id);
+      const k = openIds.indexOf(item.id), j = k + dir;
+      if (j < 0 || j >= openIds.length) return;
+      const a = n.items.findIndex((i) => i.id === openIds[k]), b = n.items.findIndex((i) => i.id === openIds[j]);
+      [n.items[a], n.items[b]] = [n.items[b], n.items[a]];
+      save(n, true); renderItems(n);
+      document.querySelector(`.item[data-id="${item.id}"] .${dir < 0 ? 'up' : 'down'}`)?.focus();
+    };
+    el.querySelector('.up')?.addEventListener('click', () => move(-1));
+    el.querySelector('.down')?.addEventListener('click', () => move(1));
+    el.querySelector('input').onkeydown = (e) => {
+      if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(e.key === 'ArrowUp' ? -1 : 1); document.getElementById('it' + item.id)?.focus(); }
+    };
   });
   const add = document.getElementById('addItem');
   add.onkeydown = (e) => {
