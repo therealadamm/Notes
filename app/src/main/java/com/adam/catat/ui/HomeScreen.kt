@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -114,6 +115,10 @@ fun HomeScreen(
                             }
                         }
                     }
+                }
+                val urgent = sorted.flatMap { n -> n.items.filter { it.urgent && !it.done }.map { n to it } }
+                if (urgent.isNotEmpty()) {
+                    item(span = StaggeredGridItemSpan.FullLine, key = "urgent") { UrgentPanel(urgent, onOpen) }
                 }
                 val pinnedNotes = sorted.filter { it.pinned }
                 val otherNotes = sorted.filter { !it.pinned }
@@ -231,15 +236,23 @@ private fun NoteCard(note: Note, pinned: Boolean, modifier: Modifier, onClick: (
         when (note.kind) {
             Kind.LIST -> {
                 val open = note.openItems
-                open.take(6).forEach { item ->
+                (open.filter { it.urgent } + open.filter { !it.urgent }).take(6).forEach { item ->
                     Row(verticalAlignment = Alignment.Top) {
-                        Box(
-                            Modifier.padding(top = 3.dp).size(13.dp)
-                                .border(1.5.dp, C.Faint, RoundedCornerShape(4.dp)),
-                        )
+                        if (item.urgent) {
+                            Box(
+                                Modifier.padding(start = 2.dp, top = 5.dp, end = 2.dp).size(9.dp)
+                                    .clip(CircleShape).background(C.Danger),
+                            )
+                        } else {
+                            Box(
+                                Modifier.padding(top = 3.dp).size(13.dp)
+                                    .border(1.5.dp, C.Faint, RoundedCornerShape(4.dp)),
+                            )
+                        }
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            item.text, color = C.Soft, fontSize = 14.sp, lineHeight = 19.sp,
+                            item.text, color = if (item.urgent) Color(0xFFFFD9D4) else C.Soft,
+                            fontSize = 14.sp, lineHeight = 19.sp,
                             maxLines = 2, overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -273,6 +286,47 @@ private fun NoteCard(note: Note, pinned: Boolean, modifier: Modifier, onClick: (
                 Box(Modifier.size(6.dp).clip(CircleShape).background(C.Accent))
                 Spacer(Modifier.width(6.dp))
                 Text("On home screen", color = C.Muted, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun UrgentPanel(rows: List<Pair<Note, com.adam.catat.data.Item>>, onOpen: (Long) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape)
+            .background(Brush.verticalGradient(listOf(C.Danger.copy(alpha = 0.18f), C.Danger.copy(alpha = 0.07f))))
+            .border(1.dp, C.Danger.copy(alpha = 0.35f), shape)
+            .padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
+    ) {
+        Row(Modifier.padding(start = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(C.Danger))
+            Spacer(Modifier.width(8.dp))
+            Text("Urgent · do today", color = Color(0xFFFFD9D4), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(6.dp))
+            Text("${rows.size}", color = C.Muted, fontSize = 14.sp)
+        }
+        rows.forEach { (n, item) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = "Done") {
+                        NoteStore.toggleItem(ctx, n.id, item.id)
+                    },
+                    contentAlignment = Alignment.Center,
+                ) { CheckBox(false) }
+                Row(
+                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { onOpen(n.id) }.padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        item.text, color = C.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(n.title.ifBlank { "Untitled" }, color = C.Muted, fontSize = 12.sp, maxLines = 1)
+                }
             }
         }
     }

@@ -200,7 +200,7 @@ object Sync {
 
     private fun toRow(n: Note, userId: String, deleted: Boolean): JSONObject {
         val items = JSONArray()
-        n.items.forEach { items.put(JSONObject().put("id", it.id).put("text", it.text).put("done", it.done)) }
+        n.items.forEach { items.put(JSONObject().put("id", it.id).put("text", it.text).put("done", it.done).put("urgent", it.urgent)) }
         return JSONObject()
             .put("user_id", userId)
             .put("id", n.id)
@@ -220,7 +220,7 @@ object Sync {
         o.optJSONArray("items")?.let { a ->
             for (j in 0 until a.length()) {
                 val io = a.getJSONObject(j)
-                items.add(Item(io.getLong("id"), io.optString("text"), io.optBoolean("done")))
+                items.add(Item(io.getLong("id"), io.optString("text"), io.optBoolean("done"), io.optBoolean("urgent")))
             }
         }
         val labels = ArrayList<String>()

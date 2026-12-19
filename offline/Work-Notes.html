@@ -461,7 +461,19 @@ function renderItems(n, focusAdd = false) {
     el.querySelector('.check').onclick = () => { item.done = !item.done; save(n, true); renderItems(n); };
     el.querySelector('.remove').onclick = () => { n.items = n.items.filter((i) => i !== item); save(n, true); renderItems(n); };
     el.querySelector('input').oninput = (e) => { item.text = e.target.value; save(n); };
-    el.querySelector('.flag')?.addEventListener('click', () => { item.urgent = !item.urgent; save(n, true); renderItems(n); });
+    el.querySelector('.flag')?.addEventListener('click', () => {
+      // Flagged items jump to the top of the list; unflagged ones drop to just below the flagged group
+      item.urgent = !item.urgent;
+      const rest = n.items.filter((i) => i !== item);
+      if (item.urgent) n.items = [item, ...rest];
+      else {
+        let last = -1;
+        rest.forEach((i, idx) => { if (i.urgent && !i.done) last = idx; });
+        rest.splice(last + 1, 0, item);
+        n.items = rest;
+      }
+      save(n, true); renderItems(n);
+    });
     // Move among the open items; ticked items keep their place
     const move = (dir) => {
       const openIds = n.items.filter((i) => !i.done).map((i) => i.id);

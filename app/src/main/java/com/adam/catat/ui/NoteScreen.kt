@@ -227,8 +227,9 @@ fun NoteScreen(
                 }
 
                 if (note.kind == Kind.LIST) {
-                    items(note.openItems, key = { it.id }) { item ->
-                        ItemRow(note.id, item, Modifier.animateItem())
+                    val openList = note.openItems
+                    items(openList, key = { it.id }) { item ->
+                        ItemRow(note.id, item, Modifier.animateItem(), first = item.id == openList.first().id, last = item.id == openList.last().id)
                     }
                     item(key = "add") {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -358,7 +359,7 @@ fun NoteScreen(
 }
 
 @Composable
-private fun ItemRow(noteId: Long, item: Item, modifier: Modifier) {
+private fun ItemRow(noteId: Long, item: Item, modifier: Modifier, first: Boolean = true, last: Boolean = true) {
     val ctx = LocalContext.current
     val haptic = LocalHapticFeedback.current
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -377,7 +378,8 @@ private fun ItemRow(noteId: Long, item: Item, modifier: Modifier) {
             onValueChange = { NoteStore.setItemText(ctx, noteId, item.id, it) },
             modifier = Modifier.weight(1f).padding(vertical = 10.dp),
             textStyle = TextStyle(
-                color = if (item.done) C.Muted else C.Text,
+                color = if (item.done) C.Muted else if (item.urgent) Color(0xFFFFD9D4) else C.Text,
+                fontWeight = if (item.urgent && !item.done) FontWeight.Medium else FontWeight.Normal,
                 fontSize = 17.sp,
                 lineHeight = 24.sp,
                 textDecoration = if (item.done) TextDecoration.LineThrough else TextDecoration.None,
@@ -385,14 +387,46 @@ private fun ItemRow(noteId: Long, item: Item, modifier: Modifier) {
             cursorBrush = SolidColor(C.Accent),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         )
+        if (!item.done) {
+            ToolButton(
+                painterResource(if (item.urgent) R.drawable.ic_flag_filled else R.drawable.ic_flag),
+                if (item.urgent) "Unmark urgent" else "Mark urgent",
+                if (item.urgent) C.Danger else C.Faint,
+            ) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                NoteStore.toggleUrgent(ctx, noteId, item.id)
+            }
+            ToolButton(painterResource(R.drawable.ic_up), "Move up", if (first) C.Faint.copy(alpha = 0.3f) else C.Faint, enabled = !first) {
+                NoteStore.moveItem(ctx, noteId, item.id, -1)
+            }
+            ToolButton(painterResource(R.drawable.ic_down), "Move down", if (last) C.Faint.copy(alpha = 0.3f) else C.Faint, enabled = !last) {
+                NoteStore.moveItem(ctx, noteId, item.id, 1)
+            }
+        }
         Box(
-            Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = "Remove") {
+            Modifier.size(36.dp, 44.dp).clip(CircleShape).clickable(onClickLabel = "Remove") {
                 NoteStore.removeItem(ctx, noteId, item.id)
             },
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Filled.Close, contentDescription = "Remove ${item.text}", tint = C.Faint, modifier = Modifier.size(18.dp))
         }
+    }
+}
+
+@Composable
+private fun ToolButton(
+    painter: androidx.compose.ui.graphics.painter.Painter,
+    label: String,
+    tint: Color,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier.size(36.dp, 44.dp).clip(CircleShape).clickable(enabled = enabled, onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painter, contentDescription = label, tint = tint, modifier = Modifier.size(18.dp))
     }
 }
 

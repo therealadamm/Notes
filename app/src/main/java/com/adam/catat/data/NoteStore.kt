@@ -19,7 +19,7 @@ import java.io.File
 
 enum class Kind { LIST, TEXT }
 
-data class Item(val id: Long, val text: String, val done: Boolean = false)
+data class Item(val id: Long, val text: String, val done: Boolean = false, val urgent: Boolean = false)
 
 data class Note(
     val id: Long,
@@ -220,6 +220,28 @@ object NoteStore {
             n.copy(items = n.items.map { if (it.id == itemId) it.copy(done = !it.done) else it })
         }
 
+    /** Flagging an item sends it to the top; unflagging drops it just below the flagged group. */
+    fun toggleUrgent(context: Context, id: Long, itemId: Long) = edit(context, id, true) { n ->
+        val item = n.items.firstOrNull { it.id == itemId } ?: return@edit n
+        val flipped = item.copy(urgent = !item.urgent)
+        val rest = n.items.filter { it.id != itemId }.toMutableList()
+        if (flipped.urgent) rest.add(0, flipped) else rest.add(rest.indexOfLast { it.urgent && !it.done } + 1, flipped)
+        n.copy(items = rest)
+    }
+
+    /** Move an open item up (-1) or down (+1) among the open items. */
+    fun moveItem(context: Context, id: Long, itemId: Long, dir: Int) = edit(context, id, true) { n ->
+        val openIds = n.items.filter { !it.done }.map { it.id }
+        val k = openIds.indexOf(itemId)
+        val j = k + dir
+        if (k < 0 || j < 0 || j >= openIds.size) return@edit n
+        val list = n.items.toMutableList()
+        val a = list.indexOfFirst { it.id == openIds[k] }
+        val b = list.indexOfFirst { it.id == openIds[j] }
+        val t = list[a]; list[a] = list[b]; list[b] = t
+        n.copy(items = list)
+    }
+
     fun removeItem(context: Context, id: Long, itemId: Long) =
         edit(context, id, true) { n -> n.copy(items = n.items.filter { it.id != itemId }) }
 
@@ -245,6 +267,7 @@ object NoteStore {
                 io.put("id", i.id)
                 io.put("text", i.text)
                 io.put("done", i.done)
+                io.put("urgent", i.urgent)
                 items.put(io)
             }
             val o = JSONObject()
@@ -287,7 +310,7 @@ object NoteStore {
             if (itemsArr != null) {
                 for (j in 0 until itemsArr.length()) {
                     val io = itemsArr.getJSONObject(j)
-                    items.add(Item(io.getLong("id"), io.optString("text"), io.optBoolean("done")))
+                    items.add(Item(io.getLong("id"), io.optString("text"), io.optBoolean("done"), io.optBoolean("urgent")))
                 }
             }
             out.add(
