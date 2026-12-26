@@ -1,4 +1,4 @@
-<p align="center"><img src="web/icon.svg" width="88" alt="Notes app icon"></p>
+<p align="center"><img src="screenshots/icon.png" width="88" alt="Notes app icon"></p>
 
 <h1 align="center">Notes</h1>
 
@@ -12,7 +12,7 @@
 
 <p align="center"><img src="screenshots/desktop.png" width="700" alt="Notes on a computer, with labels on the left"></p>
 
-<p align="center"><sub>These are from the web version, with made-up notes. The Android app has the same look plus the widgets.</sub></p>
+<p align="center"><sub>These are from the web version, with made-up notes. The Android app follows the same design and adds the widgets.</sub></p>
 
 ## What it does
 
