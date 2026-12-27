@@ -36,6 +36,21 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
           script: python3 .github/tmp/drive.py
+      - name: Print the pictures
+        if: always()
+        run: |
+          pip install -q --break-system-packages pillow
+          python3 - <<'P'
+          import base64,glob,io,os
+          from PIL import Image
+          for f in sorted(glob.glob('shots/*.png')):
+              try: im=Image.open(f).convert('RGB')
+              except Exception as e: print('bad',f,e); continue
+              n=os.path.basename(f)[:-4]; w=780 if n[:2] in ('02','06','11','17') else 412
+              o=io.BytesIO(); im.resize((w,im.height*w//im.width),Image.LANCZOS).save(o,'WEBP',quality=82)
+              b=base64.b64encode(o.getvalue()).decode()
+              for i in range(0,len(b),4000): print('IMG',n,b[i:i+4000])
+          P
       - uses: actions/upload-artifact@v4
         if: always()
         with:
