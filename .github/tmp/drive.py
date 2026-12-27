@@ -18,7 +18,7 @@ def start(): sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(3)
 def load(f):
     sh(f'am force-stop {PKG}'); adb('push',f,'/data/local/tmp/n.json'); own=sh(f'stat -c %U /data/data/{PKG}').strip()
     sh(f'mkdir -p /data/data/{PKG}/files; cp /data/local/tmp/n.json {F}; chown -R {own}:{own} /data/data/{PKG}/files; restorecon -R /data/data/{PKG}/files')
-def data(): sh('sleep 1'); return {n['id']:n for n in json.loads(sh(f'cat {F}'))['notes']}
+def data(): sh('sleep 1'); return {n['id']:n for n in json.loads(sh(f'cat {F}'))['notes'] if n.pop('deleted',0) is not 1}
 def back(): sh('input keyevent 4'); time.sleep(1)
 import traceback
 try:
@@ -35,16 +35,16 @@ try:
     d=data(); new=[n for i,n in d.items() if i not in before]; print('NEW',new); shot('08-label-after')
     print('others identical', all(d.get(i)==n for i,n in before.items()))
     tap('Search in Home'); sh('input text guitar'); shot('09-none'); tap('Search all notes'); tap('Clear search')
-    tap('Search',part=True); sh('input text cable'); time.sleep(1); shot('10-search-keyboard'); sh('input keyevent 66'); shot('11-search'); print(seen())
-    back(); print('after back',seen()[:4])
-    if 'Notes' not in seen(): back()
-    print('home?',seen()[:4]); tap('Handover checklist') or (sh('input swipe 540 1700 540 900 300'),tap('Handover checklist'))
+    tap('Search',part=True); sh('input text cable'); time.sleep(1); shot('10-search-keyboard'); back(); shot('11-search'); print(seen())
+    tap('Clear search'); print('cleared',seen()[:12]); shot('11b-cleared'); back()
+    pass
+    print('home?',seen()[:4]); tap('Handover checklist') or (sh('input swipe 540 1700 540 700 300'),tap('Handover checklist'))
     tap('Labels'); shot('12-labels'); tap('Ideas'); tap('Pin'); tap('Mark urgent'); shot('13-edited'); back(); shot('14-home-after')
     d2=data(); ch=[n for i,n in d2.items() if d.get(i)!=n]; print('CHANGED',ch)
     tap('Done: Pay the internet bill') or tap('Pay the internet bill'); shot('15-urgent')
     back() if 'Notes' not in seen() else None
     sh('input swipe 540 700 540 2100 200'); tap('Groceries'); tap('Add to home screen'); time.sleep(2); shot('16-widget-dialog'); print(seen())
-    tap('Add to home screen',1) or tap('Add automatically') or tap('Add'); time.sleep(3); sh('input keyevent 3'); time.sleep(2); shot('17-widget'); print(seen())
+    tap('Add to home screen'); time.sleep(3); sh('input keyevent 3'); time.sleep(2); shot('17-widget'); print(seen())
     tap('Add'); time.sleep(1.5); sh('input text honey'); sh('input keyevent 66'); shot('18-quick-add'); tap('Done'); shot('19-widget-after')
     start(); shot('20-home-on-widget')
     load('.github/tmp/big.json'); start(); shot('21-big'); sh('input swipe 540 1800 540 300 100'); shot('22-big-scrolled')

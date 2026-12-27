@@ -369,7 +369,7 @@ function render(withEditor = true) {
     <h1><span class="wide">Notes</span><span class="narrow">${esc(label || 'Notes')}</span></h1>
     <div class="searchbox">${svg.search}
       <label class="sr" for="search">Search notes</label>
-      <input class="search" id="search" type="search" enterkeyhint="search" placeholder="${label ? `Search in ${esc(label)}` : `Search ${notes.size} notes`}" value="${esc(query)}" autocomplete="off">
+      <input class="search" id="search" type="search" enterkeyhint="search" placeholder="${label ? `Search in ${esc(label)}` : notes.size ? `Search ${notes.size} notes` : 'Search'}" value="${esc(query)}" autocomplete="off">
       ${query ? `<button class="icon clear" id="clear" aria-label="Clear search">${svg.x}</button>` : ''}
     </div>
     <span class="grow"></span>

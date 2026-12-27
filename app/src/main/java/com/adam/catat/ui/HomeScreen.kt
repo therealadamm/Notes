@@ -17,7 +17,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -61,6 +62,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -120,15 +122,16 @@ fun HomeScreen(
 
     val pick = { l: String? ->
         onFilter(l)
-        scope.launch { grid.scrollToItem(0) }
+        grid.requestScrollToItem(0)
         scope.launch { chipScroll.scrollTo(0) }
         Unit
     }
     val search = { s: String ->
         onQuery(s)
-        scope.launch { grid.scrollToItem(0) }
-        Unit
+        grid.requestScrollToItem(0)
     }
+    // The update card lands above the first row, so bring it into view if the list is at the top
+    LaunchedEffect(update) { if (update != null && grid.firstVisibleItemIndex <= 1) grid.scrollToItem(0) }
     BackHandler(enabled = query.isNotEmpty() || label != null) { if (query.isNotEmpty()) search("") else pick(null) }
 
     Box(Modifier.fillMaxSize()) {
@@ -234,7 +237,7 @@ fun HomeScreen(
                     )
                 }
             }
-            SearchField(query, if (label == null) "Search ${notes.size} notes" else "Search in $label", search)
+            SearchField(query, if (label != null) "Search in $label" else if (notes.isEmpty()) "Search" else "Search ${notes.size} notes", search)
         }
         if (showAccount) AccountDialog { showAccount = false }
 
@@ -274,7 +277,7 @@ fun HomeScreen(
 
 @Composable
 private fun SearchField(value: String, hint: String, onChange: (String) -> Unit) {
-    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val shape = RoundedCornerShape(14.dp)
     BasicTextField(
         value = value,
@@ -284,7 +287,7 @@ private fun SearchField(value: String, hint: String, onChange: (String) -> Unit)
         textStyle = TextStyle(color = C.Text, fontSize = 16.sp),
         cursorBrush = SolidColor(C.Accent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
         decorationBox = { inner ->
             Row(
                 Modifier.fillMaxWidth().height(44.dp).clip(shape).background(Color.White.copy(alpha = 0.06f))
@@ -299,7 +302,7 @@ private fun SearchField(value: String, hint: String, onChange: (String) -> Unit)
                     inner()
                 }
                 if (value.isNotEmpty()) {
-                    RoundIconButton(Icons.Filled.Close, "Clear search") { onChange(""); focus.clearFocus() }
+                    RoundIconButton(Icons.Filled.Close, "Clear search") { onChange("") }
                 }
             }
         },
@@ -392,9 +395,9 @@ private fun UrgentPanel(rows: List<Pair<Note, com.adam.catat.data.Item>>, onOpen
         rows.forEach { (n, item) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(36.dp, 44.dp).clip(CircleShape).clickable(onClickLabel = "Done: ${item.text}") {
+                    Modifier.size(36.dp, 44.dp).clip(CircleShape).clickable {
                         NoteStore.toggleItem(ctx, n.id, item.id)
-                    },
+                    }.semantics { contentDescription = "Done: ${item.text}" },
                     contentAlignment = Alignment.CenterStart,
                 ) { CheckBox(false, C.Danger) }
                 Row(

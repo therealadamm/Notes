@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -131,6 +132,7 @@ fun NoteScreen(
             busy = false
         }
     }
+    val keyboard = LocalSoftwareKeyboardController.current
     val addFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -139,6 +141,7 @@ fun NoteScreen(
     val leave = {
         if (draft.isNotBlank()) NoteStore.addItem(ctx, note.id, draft)
         draft = ""
+        keyboard?.hide()
         onBack()
     }
     BackHandler(onBack = leave)
