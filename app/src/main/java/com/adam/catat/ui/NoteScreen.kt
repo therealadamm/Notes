@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
@@ -71,6 +70,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -110,6 +110,7 @@ fun NoteScreen(
     val scope = rememberCoroutineScope()
     val allNotes by NoteStore.notes.collectAsState()
     val allLabels = remember(allNotes) { NoteStore.allLabels(allNotes) }
+    val colors = remember(allNotes) { labelColors(allNotes) }
 
     fun tidy() {
         val key = Tidy.key(ctx)
@@ -131,6 +132,7 @@ fun NoteScreen(
             busy = false
         }
     }
+    val keyboard = LocalSoftwareKeyboardController.current
     val addFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -139,6 +141,7 @@ fun NoteScreen(
     val leave = {
         if (draft.isNotBlank()) NoteStore.addItem(ctx, note.id, draft)
         draft = ""
+        keyboard?.hide()
         onBack()
     }
     BackHandler(onBack = leave)
@@ -154,7 +157,7 @@ fun NoteScreen(
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().haze(glassState)) {
-            Backdrop(tint = noteColor(note.color))
+            Backdrop(tint = note.labels.firstOrNull()?.let { colors[it.lowercase()] })
             LazyColumn(
                 Modifier.fillMaxSize().imePadding(),
                 contentPadding = PaddingValues(start = 20.dp, end = 12.dp, top = top + 72.dp, bottom = bottom + 48.dp),
@@ -187,12 +190,12 @@ fun NoteScreen(
                             Modifier.fillMaxWidth().padding(bottom = 12.dp).horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            note.labels.forEach { l -> LabelChip(l, false) { showStyle = true } }
+                            note.labels.forEach { l -> LabelChip(l, false, colors[l.lowercase()]) { showStyle = true } }
                         }
                     }
                 }
                 if (showStyle) {
-                    item(key = "style") { StylePanel(note, allLabels) }
+                    item(key = "style") { LabelPanel(note, allLabels, colors) }
                 }
 
                 if (note.kind == Kind.TEXT) {
@@ -338,11 +341,11 @@ fun NoteScreen(
             }
             Box(
                 Modifier.size(44.dp).clip(CircleShape)
-                    .clickable(onClickLabel = "Colour and labels") { showStyle = !showStyle },
+                    .clickable(onClickLabel = "Labels") { showStyle = !showStyle },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    painterResource(R.drawable.ic_palette), contentDescription = "Colour and labels",
+                    painterResource(R.drawable.ic_label), contentDescription = "Labels",
                     tint = if (showStyle) C.Accent else C.Secondary, modifier = Modifier.size(22.dp),
                 )
             }
@@ -432,7 +435,7 @@ private fun ToolButton(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun StylePanel(note: Note, allLabels: List<String>) {
+private fun LabelPanel(note: Note, allLabels: List<String>, colors: Map<String, Color>) {
     val ctx = LocalContext.current
     var adding by remember { mutableStateOf(false) }
     var newLabel by remember { mutableStateOf("") }
@@ -444,33 +447,13 @@ private fun StylePanel(note: Note, allLabels: List<String>) {
             .glass(RoundedCornerShape(20.dp), 0.07f).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Colour", color = C.Muted, fontSize = 13.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            NoteColors.forEachIndexed { i, c ->
-                val selected = note.color == i
-                Box(
-                    Modifier.size(36.dp).clip(CircleShape)
-                        .background(if (i == 0) Color.White.copy(alpha = 0.08f) else c.copy(alpha = 0.9f))
-                        .border(if (selected) 2.dp else 1.dp, if (selected) C.Text else Color.White.copy(alpha = 0.15f), CircleShape)
-                        .clickable(onClickLabel = NoteColorNames[i]) { NoteStore.setColor(ctx, note.id, i) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (selected) {
-                        Icon(
-                            Icons.Filled.Check, contentDescription = NoteColorNames[i],
-                            tint = if (i == 0) C.Text else C.Bg, modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            }
-        }
-        Text("Labels", color = C.Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+        Text("Labels", color = C.Muted, fontSize = 13.sp)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             shown.forEach { l ->
-                LabelChip(l, note.labels.any { it.equals(l, ignoreCase = true) }) {
+                LabelChip(l, note.labels.any { it.equals(l, ignoreCase = true) }, colors[l.lowercase()]) {
                     NoteStore.toggleLabel(ctx, note.id, l)
                 }
             }

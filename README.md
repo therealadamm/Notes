@@ -5,20 +5,25 @@
 <p align="center">My own Google Keep: checklists and notes, with home screen widgets that open straight into typing.</p>
 
 <p align="center">
-  <img src="screenshots/home.png" width="170" alt="All notes with an urgent box on top">
+  <img src="screenshots/home.png" width="170" alt="All notes as equal cards, with urgent items on top">
+  <img src="screenshots/label.png" width="170" alt="Only the notes with the Home label">
+  <img src="screenshots/search.png" width="170" alt="Search results with the matching words marked">
   <img src="screenshots/list.png" width="170" alt="A checklist">
-  <img src="screenshots/text.png" width="170" alt="A text note">
 </p>
 
 <p align="center"><img src="screenshots/desktop.png" width="700" alt="Notes on a computer, with labels on the left"></p>
 
-<p align="center"><sub>These are from the web version, with made-up notes. The Android app follows the same design and adds the widgets.</sub></p>
+<p align="center"><sub>The phone pictures are the Android app and the wide one is the website, all with made-up notes.</sub></p>
 
 ## What it does
 
 - A note is either a checklist or a block of text.
 - Any note can sit on the Android home screen as a widget. Tap + and the keyboard is up, ready for the next item. You can tick items right on the widget.
-- Notes can have colours, labels and a pin. Items flagged urgent collect in a box at the top.
+- Every card on the home screen is the same size: a heading, two lines of preview, then the label. A note without a title uses its first line as the heading. The note itself isn't changed.
+- Each label gets its own colour, the same on the phone and the website. Colours start repeating after seven labels.
+- Tap a label to see only its notes. A new note you start there gets that label.
+- Search looks through titles, text, checklist items and labels, and shows the line that matched.
+- Notes can be pinned to the top. Items flagged urgent are listed above the notes.
 - Sync between the phone and the web version is optional. Without signing in, the phone app keeps everything on the phone.
 
 There are three versions in this repo:
@@ -27,7 +32,7 @@ There are three versions in this repo:
 |---|---|---|
 | Android app | `app/` | Daily use, widgets |
 | Website | `web/` | iPhone or computer, needs sync set up |
-| Offline page | `offline/Work-Notes.html` | A computer with no sync. One file, and it blocks all internet connections |
+| Offline page | `offline/Work-Notes.html` | A computer with no sync. One file, and it blocks all internet connections. Still has the older look, with a colour per note |
 
 ## Make your own copy
 
@@ -98,6 +103,12 @@ alter publication supabase_realtime add table public.notes_app;
 4. For the website, go to **Settings > Pages** and set the source to **GitHub Actions**, then run **Actions > Publish website**. It opens at `https://<your-username>.github.io/Notes/`.
 
 The sign-in page mentions Pocket Reader, another app of mine that shares my login. Change that text in `web/index.html`.
+
+## Working on the code
+
+The rules for card headings, search results and label colours are written twice, in `app/src/main/java/com/adam/catat/data/NoteText.kt` and in `web/index.html`. Change both together, or the phone and the website will show different things. `gradle testReleaseUnitTest` checks the Android side.
+
+The `color` column holds colours picked by hand before labels had their own. The app and website keep it and sync it, but no longer show it.
 
 ## Built with
 
