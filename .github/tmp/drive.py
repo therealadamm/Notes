@@ -6,6 +6,7 @@ def shot(n): time.sleep(1.5); open(f'shots/{n}.png','wb').write(adb('exec-out','
 def nodes():
     for _ in range(4):
         sh('uiautomator dump /sdcard/u.xml'); x=sh('cat /sdcard/u.xml')
+        if 'responding' in x: sh('settings put global hide_error_dialogs 1'); sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS'); sh('input keyevent 4'); time.sleep(2); continue
         if '<node' in x: return re.findall(r'<node [^>]*?text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',x)
         time.sleep(1)
     return []
@@ -22,7 +23,7 @@ def data(): sh('sleep 1'); return {n['id']:n for n in json.loads(sh(f'cat {F}'))
 def back(): sh('input keyevent 4'); time.sleep(1)
 import traceback
 try:
-    adb('root'); time.sleep(4); adb('wait-for-device'); sh('settings put global window_animation_scale 0')
+    adb('root'); time.sleep(4); adb('wait-for-device'); sh('settings put global hide_error_dialogs 1'); time.sleep(20)
     print(adb('install','-r','old.apk')); load('.github/tmp/notes.json'); start(); time.sleep(8); start(); shot('01-update-banner'); print('banner','New version ready' in seen(), sh('ping -c1 -W3 api.github.com')[-200:])
     print(adb('install','-r','new.apk')); load('.github/tmp/notes.json'); before=data(); start(); shot('02-home'); print(seen())
     print('untouched by opening', data()==before)
@@ -38,7 +39,7 @@ try:
     tap('Search',part=True); sh('input text cable'); time.sleep(1); shot('10-search-keyboard'); back(); shot('11-search'); print(seen())
     tap('Clear search'); print('cleared',seen()[:12]); shot('11b-cleared'); start()
     pass
-    print('home?',seen()[:4]); tap('Handover checklist') or (sh('input swipe 540 1700 540 700 300'),tap('Handover checklist'))
+    print('home?',seen()[:4]); tap('Songs to learn')
     tap('Labels'); shot('12-labels'); tap('Ideas'); tap('Pin'); tap('Mark urgent'); shot('13-edited'); back(); shot('14-home-after')
     d2=data(); ch=[n for i,n in d2.items() if d.get(i)!=n]; print('CHANGED',ch)
     tap('Done: Pay the internet bill') or tap('Pay the internet bill'); shot('15-urgent')
