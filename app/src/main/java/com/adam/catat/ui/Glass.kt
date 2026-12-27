@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.adam.catat.data.Note
+import com.adam.catat.data.labelSlots
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeChild
@@ -46,26 +48,25 @@ object C {
     val Secondary = Color(0xFFA9B0BD)
     val Muted = Color(0xFF8A93A3)
     val Faint = Color(0xFF6B7383)
-    val Accent = Color(0xFFF2C14E)
-    val OnAccent = Color(0xFF1A1405)
+    val Accent = Color(0xFF6FD39B)
+    val OnAccent = Color(0xFF06170D)
     val Danger = Color(0xFFE8716B)
     val Sheet = Color(0xFF1A202B)
 }
 
-/** Note colours. Index 0 means plain glass. */
-val NoteColors = listOf(
-    Color.Unspecified,
+/** Label colours, one per label. Coral is left out because it means urgent. Same list and order as web/index.html. */
+private val LabelColors = listOf(
     Color(0xFFF2C14E), // amber
-    Color(0xFFE8716B), // coral
     Color(0xFFE58FB0), // pink
     Color(0xFFA98BF0), // violet
     Color(0xFF7FB2F0), // blue
     Color(0xFF6FD1C4), // teal
-    Color(0xFF8FD1A8), // green
+    Color(0xFFF0A067), // orange
+    Color(0xFFC3D86B), // lime
 )
-val NoteColorNames = listOf("No colour", "Amber", "Coral", "Pink", "Violet", "Blue", "Teal", "Green")
 
-fun noteColor(index: Int): Color? = NoteColors.getOrNull(index)?.takeIf { index > 0 }
+/** Lower-cased label name to its colour. */
+fun labelColors(notes: List<Note>): Map<String, Color> = labelSlots(notes, LabelColors.size).mapValues { LabelColors[it.value] }
 
 @Composable
 fun CatatTheme(content: @Composable () -> Unit) {
@@ -82,39 +83,25 @@ fun CatatTheme(content: @Composable () -> Unit) {
     )
 }
 
-/** The deep navy room with soft coloured light in it. Glass needs something behind it to bend. */
+/** The deep navy room. An open note gets a soft light in its label's colour. */
 @Composable
 fun Backdrop(modifier: Modifier = Modifier, tint: Color? = null) {
     Canvas(modifier.fillMaxSize()) {
         drawRect(C.Bg)
-        fun glow(color: Color, x: Float, y: Float, r: Float, a: Float) {
-            val c = Offset(x, y)
-            drawCircle(
-                brush = Brush.radialGradient(listOf(color.copy(alpha = a), Color.Transparent), center = c, radius = r),
-                radius = r,
-                center = c,
-            )
+        if (tint != null) {
+            val center = Offset(size.width * 0.1f, size.height * 0.02f)
+            val r = size.width * 0.9f
+            drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.2f), Color.Transparent), center, r), r, center)
         }
-        glow(Color(0xFFF2C14E), size.width * 0.92f, size.height * 0.06f, size.width * 0.8f, 0.22f)
-        glow(Color(0xFF4F7FE0), size.width * 0.02f, size.height * 0.46f, size.width * 0.9f, 0.20f)
-        glow(Color(0xFFC46FA0), size.width * 0.95f, size.height * 0.94f, size.width * 0.75f, 0.15f)
-        if (tint != null) glow(tint, size.width * 0.1f, size.height * 0.02f, size.width * 0.9f, 0.26f)
     }
 }
 
 private val edgeLight = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f)))
 
 /** Frosted pane for cards: light fill with a brighter top edge, like light catching glass. */
-fun Modifier.glass(shape: Shape, strength: Float = 0.06f, tint: Color? = null): Modifier {
-    val fill = if (tint == null) {
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = strength + 0.04f), Color.White.copy(alpha = strength)))
-    } else {
-        Brush.verticalGradient(listOf(tint.copy(alpha = 0.24f), tint.copy(alpha = 0.11f)))
-    }
-    val edge = if (tint == null) edgeLight else {
-        Brush.verticalGradient(listOf(tint.copy(alpha = 0.55f), tint.copy(alpha = 0.10f)))
-    }
-    return this.clip(shape).background(fill).border(1.dp, edge, shape)
+fun Modifier.glass(shape: Shape, strength: Float = 0.06f): Modifier {
+    val fill = Brush.verticalGradient(listOf(Color.White.copy(alpha = strength + 0.04f), Color.White.copy(alpha = strength)))
+    return this.clip(shape).background(fill).border(1.dp, edgeLight, shape)
 }
 
 /** Real blurred glass for bars that float over scrolling content. */
@@ -129,12 +116,12 @@ fun Modifier.glassBar(state: HazeState, shape: Shape): Modifier = this
     .border(1.dp, edgeLight, shape)
 
 @Composable
-fun CheckBox(done: Boolean) {
+fun CheckBox(done: Boolean, edge: Color = C.Muted) {
     val shape = RoundedCornerShape(7.dp)
     val fill by animateColorAsState(if (done) C.Secondary else Color.Transparent, label = "box")
     Box(
         Modifier.size(22.dp).clip(shape).background(fill)
-            .border(1.6.dp, if (done) Color.Transparent else C.Muted, shape),
+            .border(1.6.dp, if (done) Color.Transparent else edge, shape),
         contentAlignment = Alignment.Center,
     ) {
         if (done) Icon(Icons.Filled.Check, contentDescription = null, tint = C.Bg, modifier = Modifier.size(15.dp))

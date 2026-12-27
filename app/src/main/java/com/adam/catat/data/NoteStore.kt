@@ -28,7 +28,7 @@ data class Note(
     val items: List<Item> = emptyList(),
     val body: String = "",
     val updated: Long = System.currentTimeMillis(),
-    /** 0 = no colour, otherwise an index into the app's colour palette. */
+    /** Colour picked by hand before labels had colours. Not shown any more, but kept and synced as it was. */
     val color: Int = 0,
     val labels: List<String> = emptyList(),
     val pinned: Boolean = false,
@@ -166,9 +166,9 @@ object NoteStore {
             list.map { if (it.id == id) change(it).copy(updated = System.currentTimeMillis()) else it }
         }
 
-    fun create(context: Context, kind: Kind): Long {
+    fun create(context: Context, kind: Kind, label: String? = null): Long {
         val id = newId()
-        update(context, true) { listOf(Note(id = id, kind = kind)) + it }
+        update(context, true) { listOf(Note(id = id, kind = kind, labels = listOfNotNull(label))) + it }
         return id
     }
 
@@ -185,8 +185,6 @@ object NoteStore {
     fun setBody(context: Context, id: Long, body: String) = edit(context, id) { it.copy(body = body) }
 
     fun togglePin(context: Context, id: Long) = edit(context, id, true) { it.copy(pinned = !it.pinned) }
-
-    fun setColor(context: Context, id: Long, color: Int) = edit(context, id, true) { it.copy(color = color) }
 
     fun toggleLabel(context: Context, id: Long, label: String) {
         val l = label.trim()

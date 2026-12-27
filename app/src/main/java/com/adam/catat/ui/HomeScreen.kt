@@ -1,12 +1,36 @@
 package com.adam.catat.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.runtime.saveable.rememberSaveable
 import com.adam.catat.data.NoteStore
 import com.adam.catat.sync.Sync
 import com.adam.catat.sync.SyncState
@@ -30,10 +54,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -48,7 +68,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -59,80 +78,114 @@ import com.adam.catat.R
 import com.adam.catat.Updater
 import com.adam.catat.data.Kind
 import com.adam.catat.data.Note
+import com.adam.catat.data.cardText
+import com.adam.catat.data.matches
+import com.adam.catat.data.searchText
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
     notes: List<Note>,
     onHome: Set<Long>,
     update: Updater.Release?,
+    filter: String?,
+    onFilter: (String?) -> Unit,
+    query: String,
+    onQuery: (String) -> Unit,
+    grid: LazyGridState,
     onGetUpdate: () -> Unit,
     onOpen: (Long) -> Unit,
-    onNew: (Kind) -> Unit,
+    onNew: (Kind, String?) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
     val glassState = remember { HazeState() }
     var confirm by remember { mutableStateOf<Note?>(null) }
     var showAccount by remember { mutableStateOf(false) }
     val syncState by Sync.state.collectAsState()
-    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val chipScroll = rememberScrollState()
     val labels = remember(notes) { NoteStore.allLabels(notes) }
-    if (filter != null && labels.none { it.equals(filter, ignoreCase = true) }) filter = null
-    val sorted = remember(notes, filter) {
-        notes.filter { n -> filter == null || n.labels.any { it.equals(filter, ignoreCase = true) } }
-            .sortedByDescending { it.updated }
+    val colors = remember(notes) { labelColors(notes) }
+    val label = labels.firstOrNull { it.equals(filter, ignoreCase = true) }
+    val q = query.trim()
+    val inLabel = remember(notes, label) {
+        notes.filter { n -> label == null || n.labels.any { it.equals(label, ignoreCase = true) } }
+            .sortedWith(compareByDescending<Note> { it.pinned }.thenByDescending { it.updated })
     }
+    val shown = remember(inLabel, q) { if (q.isEmpty()) inLabel else inLabel.filter { matches(it, q) } }
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    val pick = { l: String? ->
+        onFilter(l)
+        scope.launch { grid.scrollToItem(0) }
+        scope.launch { chipScroll.scrollTo(0) }
+        Unit
+    }
+    val search = { s: String ->
+        onQuery(s)
+        scope.launch { grid.scrollToItem(0) }
+        Unit
+    }
+    BackHandler(enabled = query.isNotEmpty() || label != null) { if (query.isNotEmpty()) search("") else pick(null) }
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().haze(glassState)) {
             Backdrop()
-            LazyVerticalStaggeredGrid(
-                columns = StaggeredGridCells.Fixed(2),
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(150.dp),
+                state = grid,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = top + 76.dp, bottom = bottom + 108.dp),
-                verticalItemSpacing = 10.dp,
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = top + 128.dp, bottom = bottom + 108.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (update != null) {
-                    item(span = StaggeredGridItemSpan.FullLine, key = "update") {
-                        UpdateCard(update, onGetUpdate)
-                    }
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "update") { UpdateCard(update, onGetUpdate) }
                 }
-                if (labels.isNotEmpty()) {
-                    item(span = StaggeredGridItemSpan.FullLine, key = "labels") {
+                if (labels.isNotEmpty() && q.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "labels") {
                         Row(
-                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 2.dp),
+                            Modifier.fillMaxWidth().horizontalScroll(chipScroll).padding(horizontal = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            LabelChip("All", filter == null) { filter = null }
-                            labels.forEach { l ->
-                                LabelChip(l, filter.equals(l, ignoreCase = true)) {
-                                    filter = if (filter.equals(l, ignoreCase = true)) null else l
-                                }
+                            LabelChip("All", label == null) { pick(null) }
+                            // The open label moves to the front so it is always in view
+                            (listOfNotNull(label) + labels.filter { it != label }).forEach { l ->
+                                LabelChip(l, l == label, colors[l.lowercase()]) { pick(if (l == label) null else l) }
                             }
                         }
                     }
                 }
-                val urgent = sorted.flatMap { n -> n.items.filter { it.urgent && !it.done }.map { n to it } }
+                val urgent = if (q.isNotEmpty()) emptyList()
+                else inLabel.flatMap { n -> n.items.filter { it.urgent && !it.done }.map { n to it } }
                 if (urgent.isNotEmpty()) {
-                    item(span = StaggeredGridItemSpan.FullLine, key = "urgent") { UrgentPanel(urgent, onOpen) }
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "urgent") { UrgentPanel(urgent, onOpen) }
                 }
-                val pinnedNotes = sorted.filter { it.pinned }
-                val otherNotes = sorted.filter { !it.pinned }
-                if (pinnedNotes.isNotEmpty()) {
-                    item(span = StaggeredGridItemSpan.FullLine, key = "pinnedHeader") { SectionTitle("Pinned") }
-                    items(pinnedNotes, key = { it.id }) { n ->
-                        NoteCard(n, n.id in onHome, Modifier.animateItem(), { onOpen(n.id) }, { confirm = n })
-                    }
-                    if (otherNotes.isNotEmpty()) {
-                        item(span = StaggeredGridItemSpan.FullLine, key = "otherHeader") { SectionTitle("Others") }
+                if (shown.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
+                        SectionTitle(if (q.isEmpty()) "Notes" else "Found", shown.size)
                     }
                 }
-                items(otherNotes, key = { it.id }) { n ->
-                    NoteCard(n, n.id in onHome, Modifier.animateItem(), { onOpen(n.id) }, { confirm = n })
+                items(shown, key = { it.id }) { n ->
+                    NoteCard(n, q, label, colors, n.id in onHome, Modifier.animateItem(), { onOpen(n.id) }, { confirm = n })
+                }
+                if (shown.isEmpty() && q.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "none") {
+                        Column(
+                            Modifier.fillMaxWidth().padding(top = 48.dp, start = 24.dp, end = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                if (label == null) "No note matches \"$q\"" else "Nothing in $label matches \"$q\"",
+                                color = C.Secondary, fontSize = 16.sp, lineHeight = 22.sp, textAlign = TextAlign.Center,
+                            )
+                            if (label != null) QuietButton("Search all notes", Modifier.width(200.dp)) { pick(null) }
+                        }
+                    }
                 }
             }
             if (notes.isEmpty()) {
@@ -144,7 +197,7 @@ fun HomeScreen(
                     Text("Nothing jotted yet", color = C.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Tap Take a note for a quick idea, or the yellow button for a checklist",
+                        "Tap Take a note for a quick idea, or the green button for a checklist",
                         color = C.Muted, fontSize = 15.sp, lineHeight = 21.sp,
                     )
                 }
@@ -152,35 +205,36 @@ fun HomeScreen(
         }
 
         // Top glass bar
-        Row(
+        Column(
             Modifier.fillMaxWidth().glassBar(glassState, RoundedCornerShape(0.dp))
-                .statusBarsPadding().height(64.dp).padding(start = 22.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .statusBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
         ) {
-            Text("Notes", color = C.Text, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f))
-            if (notes.isNotEmpty()) {
+            Row(Modifier.height(60.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (notes.size == 1) "1 note" else "${notes.size} notes",
-                    color = C.Muted, fontSize = 13.sp,
+                    label ?: "Notes", color = C.Text, fontSize = 28.sp, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                 )
+                if (label != null) {
+                    Text(if (inLabel.size == 1) "1 note" else "${inLabel.size} notes", color = C.Muted, fontSize = 14.sp)
+                }
+                Box(
+                    Modifier.offset(x = 11.dp).size(44.dp).clip(CircleShape)
+                        .clickable(onClickLabel = "Sync and account") { showAccount = true },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ic_cloud), contentDescription = "Sync and account",
+                        tint = when (syncState) {
+                            SyncState.Off -> C.Muted
+                            SyncState.Working -> C.Secondary
+                            is SyncState.Done -> C.Accent
+                            is SyncState.Failed -> C.Danger
+                        },
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
-            Box(
-                Modifier.padding(start = 6.dp).size(44.dp).clip(CircleShape)
-                    .clickable(onClickLabel = "Sync and account") { showAccount = true },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_cloud), contentDescription = "Sync and account",
-                    tint = when (syncState) {
-                        SyncState.Off -> C.Muted
-                        SyncState.Working -> C.Secondary
-                        is SyncState.Done -> C.Accent
-                        is SyncState.Failed -> C.Danger
-                    },
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            SearchField(query, if (label == null) "Search ${notes.size} notes" else "Search in $label", search)
         }
         if (showAccount) AccountDialog { showAccount = false }
 
@@ -194,15 +248,15 @@ fun HomeScreen(
         ) {
             Box(
                 Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(22.dp))
-                    .clickable(onClickLabel = "New note") { onNew(Kind.TEXT) }
+                    .clickable(onClickLabel = "New note") { onNew(Kind.TEXT, label) }
                     .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Text("Take a note", color = C.Muted, fontSize = 16.sp)
+                Text("Take a note", color = C.Secondary, fontSize = 16.sp)
             }
             Box(
                 Modifier.size(52.dp).clip(RoundedCornerShape(22.dp)).background(C.Accent)
-                    .clickable(onClickLabel = "New checklist") { onNew(Kind.LIST) },
+                    .clickable(onClickLabel = "New checklist") { onNew(Kind.LIST, label) },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -213,119 +267,150 @@ fun HomeScreen(
         }
 
         confirm?.let { n ->
-            DeleteDialog(n.title, onConfirm = { onDelete(n.id); confirm = null }, onDismiss = { confirm = null })
+            DeleteDialog(cardText(n).title, onConfirm = { onDelete(n.id); confirm = null }, onDismiss = { confirm = null })
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NoteCard(note: Note, pinned: Boolean, modifier: Modifier, onClick: () -> Unit, onLongClick: () -> Unit) {
-    Column(
-        modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp), tint = noteColor(note.color))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Delete")
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (note.title.isNotBlank()) {
-            Text(
-                note.title, color = C.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        when (note.kind) {
-            Kind.LIST -> {
-                val open = note.openItems
-                (open.filter { it.urgent } + open.filter { !it.urgent }).take(6).forEach { item ->
-                    Row(verticalAlignment = Alignment.Top) {
-                        if (item.urgent) {
-                            Box(
-                                Modifier.padding(start = 2.dp, top = 5.dp, end = 2.dp).size(9.dp)
-                                    .clip(CircleShape).background(C.Danger),
-                            )
-                        } else {
-                            Box(
-                                Modifier.padding(top = 3.dp).size(13.dp)
-                                    .border(1.5.dp, C.Faint, RoundedCornerShape(4.dp)),
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            item.text, color = if (item.urgent) Color(0xFFFFD9D4) else C.Soft,
-                            fontSize = 14.sp, lineHeight = 19.sp,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+private fun SearchField(value: String, hint: String, onChange: (String) -> Unit) {
+    val focus = LocalFocusManager.current
+    val shape = RoundedCornerShape(14.dp)
+    BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        textStyle = TextStyle(color = C.Text, fontSize = 16.sp),
+        cursorBrush = SolidColor(C.Accent),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        decorationBox = { inner ->
+            Row(
+                Modifier.fillMaxWidth().height(44.dp).clip(shape).background(Color.White.copy(alpha = 0.06f))
+                    .border(1.dp, if (value.isEmpty()) Color.White.copy(alpha = 0.10f) else C.Accent.copy(alpha = 0.6f), shape)
+                    .padding(start = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = C.Secondary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty()) Text(hint, color = C.Secondary, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    inner()
                 }
-                val more = open.size - 6
-                val ticked = note.tickedItems.size
-                val foot = listOfNotNull(
-                    if (more > 0) "+$more more" else null,
-                    if (ticked > 0) "$ticked ticked" else null,
-                ).joinToString(" · ")
-                if (open.isEmpty() && ticked == 0) {
-                    Text("Empty list", color = C.Muted, fontSize = 14.sp)
-                } else if (foot.isNotEmpty()) {
-                    Text(foot, color = C.Muted, fontSize = 12.sp)
+                if (value.isNotEmpty()) {
+                    RoundIconButton(Icons.Filled.Close, "Clear search") { onChange(""); focus.clearFocus() }
                 }
             }
-            Kind.TEXT -> Text(
-                note.body.ifBlank { "Empty note" },
-                color = if (note.body.isBlank()) C.Muted else C.Soft,
-                fontSize = 14.sp, lineHeight = 20.sp, maxLines = 9, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (note.labels.isNotEmpty()) {
+        },
+    )
+}
+
+/** The text with every match of [q] marked. */
+private fun marked(text: String, q: String): AnnotatedString = buildAnnotatedString {
+    append(text)
+    var at = if (q.isEmpty()) -1 else text.indexOf(q, ignoreCase = true)
+    while (at >= 0) {
+        addStyle(SpanStyle(color = C.Text, background = C.Accent.copy(alpha = 0.24f)), at, at + q.length)
+        at = text.indexOf(q, at + q.length, ignoreCase = true)
+    }
+}
+
+/** Every card is the same size: heading, two lines of preview, then the label. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NoteCard(
+    note: Note,
+    q: String,
+    openLabel: String?,
+    colors: Map<String, Color>,
+    onHome: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val card = remember(note, q) { if (q.isEmpty()) cardText(note) else searchText(note, q) }
+    // Inside a label its own name would be on every card, so only the others are shown
+    val labels = note.labels.distinctBy { it.lowercase() }.filterNot { it.equals(openLabel, ignoreCase = true) }
+    Column(
+        modifier.fillMaxWidth().height(144.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
+            .glass(RoundedCornerShape(18.dp), 0.05f)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Delete")
+            .padding(14.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                note.labels.joinToString("  ·  "), color = C.Secondary, fontSize = 12.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                marked(card.title, q), color = C.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
+                lineHeight = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
+            if (onHome) CardIcon(R.drawable.ic_widget, "On home screen")
+            if (note.pinned) CardIcon(R.drawable.ic_pin, "Pinned")
         }
-        if (pinned) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(C.Accent))
-                Spacer(Modifier.width(6.dp))
-                Text("On home screen", color = C.Muted, fontSize = 12.sp)
+        Text(
+            marked(card.preview, q), color = C.Secondary, fontSize = 14.sp, lineHeight = 19.sp,
+            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
+        )
+        Spacer(Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (labels.isNotEmpty() || openLabel == null) {
+                Row(
+                    Modifier.weight(1f).padding(end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (labels.isEmpty()) Dot(C.Secondary)
+                    labels.take(3).forEach { Dot(colors[it.lowercase()] ?: C.Secondary) }
+                    Text(
+                        labels.firstOrNull() ?: "No label", color = C.Soft, fontSize = 13.sp, lineHeight = 18.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 3.dp).weight(1f, fill = false),
+                    )
+                    if (labels.size > 1) Text("+${labels.size - 1}", color = C.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+                }
+            }
+            if (note.items.isNotEmpty() && note.kind == Kind.LIST) {
+                val left = note.openItems.size
+                Text(if (left == 0) "Done" else "$left left", color = C.Muted, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 1)
             }
         }
     }
 }
+
+@Composable
+private fun CardIcon(icon: Int, label: String) = Icon(
+    painterResource(icon), contentDescription = label, tint = C.Secondary, modifier = Modifier.padding(top = 3.dp).size(16.dp),
+)
+
+@Composable
+private fun Dot(color: Color) = Box(Modifier.size(8.dp).clip(CircleShape).background(color))
 
 @Composable
 private fun UrgentPanel(rows: List<Pair<Note, com.adam.catat.data.Item>>, onOpen: (Long) -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val shape = RoundedCornerShape(22.dp)
-    Column(
-        Modifier.fillMaxWidth().clip(shape)
-            .background(Brush.verticalGradient(listOf(C.Danger.copy(alpha = 0.18f), C.Danger.copy(alpha = 0.07f))))
-            .border(1.dp, C.Danger.copy(alpha = 0.35f), shape)
-            .padding(start = 8.dp, end = 12.dp, top = 12.dp, bottom = 4.dp),
-    ) {
-        Row(Modifier.padding(start = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(C.Danger))
-            Spacer(Modifier.width(8.dp))
-            Text("Urgent · do today", color = Color(0xFFFFD9D4), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.width(6.dp))
-            Text("${rows.size}", color = C.Muted, fontSize = 14.sp)
-        }
+    Column(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 4.dp)) {
+        Text("Urgent", color = Color(0xFFF0958F), fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
         rows.forEach { (n, item) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = "Done") {
+                    Modifier.size(36.dp, 44.dp).clip(CircleShape).clickable(onClickLabel = "Done: ${item.text}") {
                         NoteStore.toggleItem(ctx, n.id, item.id)
                     },
-                    contentAlignment = Alignment.Center,
-                ) { CheckBox(false) }
+                    contentAlignment = Alignment.CenterStart,
+                ) { CheckBox(false, C.Danger) }
                 Row(
                     Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable { onOpen(n.id) }.padding(vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        item.text, color = C.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                        item.text, color = C.Text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(n.title.ifBlank { "Untitled" }, color = C.Muted, fontSize = 12.sp, maxLines = 1)
+                    if (n.title.isNotBlank()) {
+                        Text(
+                            n.title, color = C.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 8.dp).widthIn(max = 130.dp),
+                        )
+                    }
                 }
             }
         }
@@ -333,24 +418,26 @@ private fun UrgentPanel(rows: List<Pair<Note, com.adam.catat.data.Item>>, onOpen
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text, color = C.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium,
-        modifier = Modifier.padding(start = 6.dp, top = 6.dp, bottom = 2.dp),
-    )
+private fun SectionTitle(text: String, count: Int) {
+    Row(Modifier.padding(start = 6.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(text, color = C.Secondary, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
+        Text("$count", color = C.Muted, fontSize = 14.sp, lineHeight = 20.sp)
+    }
 }
 
 @Composable
-fun LabelChip(text: String, selected: Boolean, onClick: () -> Unit) {
+fun LabelChip(text: String, selected: Boolean, color: Color? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
-    Box(
+    Row(
         Modifier.height(36.dp).clip(shape)
-            .background(if (selected) C.Text else Color.White.copy(alpha = 0.07f))
-            .border(1.dp, if (selected) Color.Transparent else Color.White.copy(alpha = 0.12f), shape)
-            .clickable(onClick = onClick).padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
+            .background(if (selected) color ?: C.Text else Color.White.copy(alpha = 0.06f))
+            .border(1.dp, if (selected) Color.Transparent else Color.White.copy(alpha = 0.10f), shape)
+            .clickable(onClick = onClick).semantics { this.selected = selected }.padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(text, color = if (selected) C.Bg else C.Secondary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        if (color != null && !selected) Dot(color)
+        Text(text, color = if (selected) C.Bg else C.Soft, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
 

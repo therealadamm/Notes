@@ -47,10 +47,12 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.adam.catat.data.Kind
 import com.adam.catat.data.NoteStore
+import com.adam.catat.data.cardText
 import com.adam.catat.ui.AccentButton
 import com.adam.catat.ui.C
 import com.adam.catat.ui.CatatTheme
@@ -142,7 +144,7 @@ private fun QuickAddSheet(noteId: Long, onClose: () -> Unit, onOpenNote: () -> U
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Add to ${note.title.ifBlank { "Untitled" }}", color = C.Muted, fontSize = 13.sp)
+            Text("Add to ${cardText(note).title}", color = C.Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
             if (isList && added.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

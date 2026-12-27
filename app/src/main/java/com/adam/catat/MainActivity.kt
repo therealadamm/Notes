@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -72,6 +73,10 @@ private fun CatatApp(openRequest: MutableState<Long?>) {
     var openId by rememberSaveable { mutableStateOf<Long?>(null) }
     var newId by rememberSaveable { mutableStateOf<Long?>(null) }
     var update by remember { mutableStateOf<Updater.Release?>(null) }
+    // Kept here so opening a note and coming back lands on the same label, search and scroll position
+    var filter by rememberSaveable { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val grid = rememberLazyGridState()
     val onHome = remember(notes, widgetVersion) { WidgetPrefs.notesOnHome(ctx) }
 
     LaunchedEffect(openRequest.value) {
@@ -98,10 +103,15 @@ private fun CatatApp(openRequest: MutableState<Long?>) {
                 notes = notes,
                 onHome = onHome,
                 update = update,
+                filter = filter,
+                onFilter = { filter = it },
+                query = query,
+                onQuery = { query = it },
+                grid = grid,
                 onGetUpdate = { update?.let { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it.url))) } },
                 onOpen = { openId = it; newId = null },
-                onNew = { kind: Kind ->
-                    val created = NoteStore.create(ctx, kind)
+                onNew = { kind: Kind, label: String? ->
+                    val created = NoteStore.create(ctx, kind, label)
                     newId = created
                     openId = created
                 },

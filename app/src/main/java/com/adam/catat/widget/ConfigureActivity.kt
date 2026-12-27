@@ -31,6 +31,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.lifecycle.lifecycleScope
 import com.adam.catat.data.Kind
 import com.adam.catat.data.NoteStore
+import com.adam.catat.data.cardText
 import com.adam.catat.ui.AccentButton
 import com.adam.catat.ui.Backdrop
 import com.adam.catat.ui.C
@@ -77,7 +78,7 @@ class ConfigureActivity : ComponentActivity() {
                                         .clickable { bind(n.id) }.padding(16.dp),
                                 ) {
                                     Text(
-                                        n.title.ifBlank { "Untitled" }, color = C.Text, fontSize = 16.sp,
+                                        cardText(n).title, color = C.Text, fontSize = 16.sp,
                                         fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
