@@ -36,7 +36,7 @@ try:
     print('others identical', all(d.get(i)==n for i,n in before.items()))
     tap('Search in Home'); sh('input text guitar'); shot('09-none'); tap('Search all notes'); tap('Clear search')
     tap('Search',part=True); sh('input text cable'); time.sleep(1); shot('10-search-keyboard'); back(); shot('11-search'); print(seen())
-    tap('Clear search'); print('cleared',seen()[:12]); shot('11b-cleared'); back()
+    tap('Clear search'); print('cleared',seen()[:12]); shot('11b-cleared'); start()
     pass
     print('home?',seen()[:4]); tap('Handover checklist') or (sh('input swipe 540 1700 540 700 300'),tap('Handover checklist'))
     tap('Labels'); shot('12-labels'); tap('Ideas'); tap('Pin'); tap('Mark urgent'); shot('13-edited'); back(); shot('14-home-after')
