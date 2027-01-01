@@ -1,5 +1,13 @@
 package com.adam.catat.data
 
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
 /*
  * What a card on the home screen says about a note. Display only: nothing here is written back.
  * web/index.html has the same rules in JavaScript. Change both together, or the two will disagree.
@@ -64,4 +72,30 @@ fun labelSlots(notes: List<Note>, count: Int): Map<String, Int> {
         out[label] = slot
     }
     return out
+}
+
+private fun day(at: Long, zone: ZoneId): ZonedDateTime = Instant.ofEpochMilli(at).atZone(zone)
+private fun ZonedDateTime.show(pattern: String) = format(DateTimeFormatter.ofPattern(pattern, Locale.ENGLISH))
+
+/** The heading a note sits under: Today, Previous 7 days, then its month. */
+fun dateGroup(at: Long, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): String {
+    val d = day(at, zone)
+    val ago = ChronoUnit.DAYS.between(d.toLocalDate(), today)
+    return when {
+        ago <= 0 -> "Today"
+        ago <= 7 -> "Previous 7 days"
+        else -> d.show(if (d.year == today.year) "MMMM" else "MMMM yyyy")
+    }
+}
+
+/** 16:20 today, Wed this week, 21 Dec before that. */
+fun whenText(at: Long, today: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): String {
+    val d = day(at, zone)
+    return d.show(
+        when (dateGroup(at, today, zone)) {
+            "Today" -> "HH:mm"
+            "Previous 7 days" -> "EEE"
+            else -> "d MMM"
+        }
+    )
 }

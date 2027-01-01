@@ -167,7 +167,8 @@ object Sync {
             remoteIds.add(r.id)
             if (r.id in snap.dirty || r.id in snap.tombstones) continue // the phone's change wins
             val l = localById[r.id]
-            if (o.optBoolean("deleted")) {
+            // A deleted row with nothing in it is gone for good; one with content is in Recently deleted
+            if (r.deleted && r.isEmpty) {
                 if (l != null) removals.add(r.id)
             } else if (l != r) {
                 upserts.add(r)
@@ -179,9 +180,9 @@ object Sync {
         // Changed here, or never uploaded at all (made before signing in)
         val pushed = snap.notes.filter { it.id in snap.dirty || it.id !in remoteIds }
         val push = JSONArray()
-        pushed.forEach { push.put(toRow(it, userId, deleted = false)) }
+        pushed.forEach { push.put(toRow(it, userId)) }
         snap.tombstones.keys.forEach { id ->
-            push.put(toRow(Note(id = id, kind = Kind.TEXT, updated = 0), userId, deleted = true))
+            push.put(toRow(Note(id = id, kind = Kind.TEXT, updated = 0, deleted = true), userId))
         }
         if (push.length() == 0) return
         val result = JSONArray(
@@ -198,7 +199,7 @@ object Sync {
         NoteStore.confirmPushed(c, pushed, stamps, snap.tombstones.keys)
     }
 
-    private fun toRow(n: Note, userId: String, deleted: Boolean): JSONObject {
+    private fun toRow(n: Note, userId: String): JSONObject {
         val items = JSONArray()
         n.items.forEach { items.put(JSONObject().put("id", it.id).put("text", it.text).put("done", it.done).put("urgent", it.urgent)) }
         return JSONObject()
@@ -212,7 +213,7 @@ object Sync {
             .put("labels", JSONArray(n.labels))
             .put("updated", n.updated)
             .put("pinned", n.pinned)
-            .put("deleted", deleted)
+            .put("deleted", n.deleted)
     }
 
     private fun fromRow(o: JSONObject): Note {
@@ -235,6 +236,7 @@ object Sync {
             color = o.optInt("color"),
             labels = labels,
             pinned = o.optBoolean("pinned"),
+            deleted = o.optBoolean("deleted"),
         )
     }
 

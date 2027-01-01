@@ -57,6 +57,7 @@ import com.adam.catat.ui.AccentButton
 import com.adam.catat.ui.C
 import com.adam.catat.ui.CatatTheme
 import com.adam.catat.ui.QuietButton
+import com.adam.catat.ui.Sans
 import com.adam.catat.ui.glass
 import kotlinx.coroutines.delay
 
@@ -166,7 +167,7 @@ private fun QuickAddSheet(noteId: Long, onClose: () -> Unit, onOpenNote: () -> U
                     .clip(fieldShape).background(Color.Black.copy(alpha = 0.28f))
                     .border(1.dp, C.Accent.copy(alpha = 0.5f), fieldShape)
                     .padding(horizontal = 16.dp, vertical = 14.dp),
-                textStyle = TextStyle(color = C.Text, fontSize = 17.sp, lineHeight = 24.sp),
+                textStyle = TextStyle(fontFamily = Sans, color = C.Text, fontSize = 17.sp, lineHeight = 24.sp),
                 cursorBrush = SolidColor(C.Accent),
                 singleLine = isList,
                 minLines = if (isList) 1 else 4,
