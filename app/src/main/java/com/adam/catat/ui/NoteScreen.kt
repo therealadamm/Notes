@@ -355,7 +355,7 @@ fun NoteScreen(
                                 bodyValue = next
                                 if (next.text != note.body) NoteStore.setBody(ctx, note.id, next.text)
                             },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 420.dp).padding(horizontal = 20.dp).focusRequester(bodyFocus),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp).padding(horizontal = 20.dp).focusRequester(bodyFocus),
                             textStyle = TextStyle(fontFamily = Serif, color = C.Text, fontSize = 19.sp, lineHeight = 30.sp),
                             cursorBrush = SolidColor(C.Accent),
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

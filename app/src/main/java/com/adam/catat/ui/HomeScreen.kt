@@ -296,7 +296,7 @@ fun MenuRow(text: String, dot: Color? = null, end: String = "", on: Boolean = fa
     text = { Text(text, color = ink, fontSize = 16.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal) },
     onClick = onClick,
     leadingIcon = dot?.let { { Box(Modifier.size(10.dp).clip(CircleShape).background(it)) } },
-    trailingIcon = if (end.isEmpty()) null else { { Text(end, color = C.Secondary, fontSize = 15.sp) } },
+    trailingIcon = if (end.isEmpty()) null else { { Text(end, color = C.Secondary, fontSize = 15.sp, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(min = 24.dp, max = 120.dp)) } },
     modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(if (on) C.Picked else Color.Transparent).semantics { selected = on },
 )
 
