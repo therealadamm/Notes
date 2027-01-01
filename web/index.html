@@ -62,9 +62,9 @@ mark { background: var(--accent); color: var(--on-accent); border-radius: 3px; }
 .home { max-width: 680px; margin: 0 auto; padding: 16px 16px 140px; }
 .side, .pane-empty { display: none; }
 .titlerow { position: relative; }
-.big { display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 48px; font-size: 34px; line-height: 40px; font-weight: 600; letter-spacing: -0.4px; }
+.big { margin: 0; display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 48px; font-size: 34px; line-height: 40px; font-weight: 600; letter-spacing: -0.4px; }
 .big span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.home h1 { margin: 0; font: inherit; }
+.home h1:not(.big) { margin: 0; font: inherit; }
 .home h2 { margin: 28px 0 8px; font-size: 20px; line-height: 28px; font-weight: 600; }
 .home h2.hot { color: var(--coral); margin-bottom: 4px; }
 .group { border-radius: 18px; overflow: hidden; background: var(--group); }
@@ -630,7 +630,7 @@ function openNote(id, isNew = false) {
 }
 function closeNote() { finish(); shut(); render(); }
 function renderEditor(isNew = false, fresh = false) {
-  const was = document.querySelector('.overlay'), scroll = fresh ? 0 : was?.scrollTop || 0;
+  const was = document.querySelector('.overlay'), scroll = fresh ? 0 : was?.scrollTop || 0, draft = !fresh && was?.querySelector('#addItem')?.value;
   was?.remove();
   const n = notes.get(openId);
   if (!n) { openId = null; return; }
@@ -675,6 +675,7 @@ function renderEditor(isNew = false, fresh = false) {
     if (isNew) ta.focus();
   } else {
     renderItems(n, isNew ? 'addItem' : null);
+    if (draft) $('#addItem').value = draft;
   }
   ov.scrollTop = scroll;
 }
