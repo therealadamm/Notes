@@ -32,6 +32,8 @@ data class Note(
     val color: Int = 0,
     val labels: List<String> = emptyList(),
     val pinned: Boolean = false,
+    /** In Recently deleted. `updated` is then when it was deleted. */
+    val deleted: Boolean = false,
 ) {
     val isEmpty: Boolean get() = title.isBlank() && items.isEmpty() && body.isBlank()
     val openItems: List<Item> get() = items.filter { !it.done }
@@ -43,8 +45,20 @@ data class Note(
  * quick-add sheet all read and write through here.
  */
 object NoteStore {
+    const val KEEP_DELETED_MS = 30L * 24 * 60 * 60 * 1000
+
+    /** Everything saved, deleted notes included. [notes] and [bin] are the two halves of it. */
+    private var all: List<Note> = emptyList()
+        set(value) {
+            field = value
+            val (gone, live) = value.partition { it.deleted }
+            _notes.value = live
+            _bin.value = gone.sortedByDescending { it.updated }
+        }
     private val _notes = MutableStateFlow<List<Note>>(emptyList())
     val notes: StateFlow<List<Note>> = _notes.asStateFlow()
+    private val _bin = MutableStateFlow<List<Note>>(emptyList())
+    val bin: StateFlow<List<Note>> = _bin.asStateFlow()
 
     private var file: File? = null
     private var appContext: Context? = null
@@ -66,8 +80,13 @@ object NoteStore {
         appContext = app
         val f = File(app.filesDir, "notes.json")
         file = f
-        _notes.value = runCatching { if (f.exists()) parse(f.readText()) else emptyList() }
-            .getOrDefault(emptyList())
+        all = runCatching { if (f.exists()) parse(f.readText()) else emptyList() }
+            .getOrElse {
+                // Never write over a file that couldn't be read
+                f.copyTo(File(app.filesDir, "notes-unreadable-${System.currentTimeMillis()}.json"))
+                emptyList()
+            }
+        purge(app, _bin.value.filter { it.updated < System.currentTimeMillis() - KEEP_DELETED_MS }.map { it.id })
     }
 
     @Synchronized
@@ -92,20 +111,20 @@ object NoteStore {
         transform: (List<Note>) -> List<Note>,
     ) {
         init(context)
-        val before = _notes.value
+        val before = all
         val next = transform(before)
         if (!fromSync) {
             val old = before.associateBy { it.id }
             next.forEach { n -> if (old[n.id] != n) dirty.add(n.id) }
         }
-        _notes.value = next
+        all = next
         saveJob?.cancel()
         if (now) {
             writeNow(next)
         } else {
             saveJob = scope.launch {
                 delay(400)
-                writeNow(_notes.value)
+                writeNow(all)
             }
         }
         widgetJob?.cancel()
@@ -120,7 +139,7 @@ object NoteStore {
     data class Snapshot(val notes: List<Note>, val tombstones: Map<Long, Long>, val dirty: Set<Long>)
 
     @Synchronized
-    fun snapshot(): Snapshot = Snapshot(_notes.value, HashMap(tombstones), HashSet(dirty))
+    fun snapshot(): Snapshot = Snapshot(all, HashMap(tombstones), HashSet(dirty))
 
     /** Bring in cloud changes. Notes changed on the phone since the last sync are left alone. */
     @Synchronized
@@ -152,13 +171,13 @@ object NoteStore {
             }
         }
         dirty.removeAll(done)
-        writeNow(_notes.value)
+        writeNow(all)
     }
 
     @Synchronized
     fun flush() {
         saveJob?.cancel()
-        writeNow(_notes.value)
+        writeNow(all)
     }
 
     private fun edit(context: Context, id: Long, now: Boolean = false, change: (Note) -> Note) =
@@ -172,12 +191,18 @@ object NoteStore {
         return id
     }
 
-    fun delete(context: Context, id: Long) {
-        synchronized(this) {
-            tombstones[id] = System.currentTimeMillis()
-            dirty.remove(id)
-        }
-        update(context, true) { list -> list.filter { it.id != id } }
+    /** To Recently deleted, where it stays for 30 days. */
+    fun delete(context: Context, id: Long) = edit(context, id, true) { it.copy(deleted = true) }
+
+    fun restore(context: Context, id: Long) = edit(context, id, true) { it.copy(deleted = false) }
+
+    /** Gone for good, here and in the cloud. */
+    @Synchronized
+    fun purge(context: Context, ids: Collection<Long>) {
+        if (ids.isEmpty()) return
+        ids.forEach { tombstones[it] = System.currentTimeMillis() }
+        dirty.removeAll(ids.toSet())
+        update(context, true) { list -> list.filter { it.id !in ids } }
     }
 
     fun setTitle(context: Context, id: Long, title: String) = edit(context, id) { it.copy(title = title) }
@@ -240,6 +265,11 @@ object NoteStore {
         n.copy(items = list)
     }
 
+    /** Undo for [removeItem]. */
+    fun putItemBack(context: Context, id: Long, index: Int, item: Item) = edit(context, id, true) { n ->
+        n.copy(items = n.items.toMutableList().apply { add(index.coerceIn(0, size), item) })
+    }
+
     fun removeItem(context: Context, id: Long, itemId: Long) =
         edit(context, id, true) { n -> n.copy(items = n.items.filter { it.id != itemId }) }
 
@@ -278,6 +308,7 @@ object NoteStore {
             o.put("color", n.color)
             o.put("labels", JSONArray(n.labels))
             o.put("pinned", n.pinned)
+            o.put("deleted", n.deleted)
             arr.put(o)
         }
         val root = JSONObject()
@@ -322,6 +353,7 @@ object NoteStore {
                     color = o.optInt("color", 0),
                     labels = o.optJSONArray("labels")?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
                     pinned = o.optBoolean("pinned"),
+                    deleted = o.optBoolean("deleted"),
                 )
             )
         }

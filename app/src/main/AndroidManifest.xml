@@ -54,6 +54,17 @@
                 android:resource="@xml/note_widget_info" />
         </receiver>
 
+        <service
+            android:name=".NewNoteTile"
+            android:exported="true"
+            android:icon="@drawable/ic_compose"
+            android:label="@string/new_note"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".widget.PinReceiver"
             android:exported="false" />

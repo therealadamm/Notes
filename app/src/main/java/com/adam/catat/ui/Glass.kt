@@ -1,18 +1,13 @@
 package com.adam.catat.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,21 +15,24 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.adam.catat.R
 import com.adam.catat.data.Note
 import com.adam.catat.data.labelSlots
 import dev.chrisbanes.haze.HazeState
@@ -51,8 +49,20 @@ object C {
     val Accent = Color(0xFF6FD39B)
     val OnAccent = Color(0xFF06170D)
     val Danger = Color(0xFFE8716B)
+    val Coral = Color(0xFFF0958F)
     val Sheet = Color(0xFF1A202B)
+    val Group = Color(0xFF151A23)
+    val Line = Color(0xFF262D39)
+    val Menu = Color(0xFF1E2531)
+    val Picked = Color(0xFF2E3747)
+    val UndoInk = Color(0xFF11663B)
 }
+
+/** Figtree for the app, Newsreader for what you write in a note. */
+val Sans = FontFamily(
+    Font(R.font.figtree_400, FontWeight.Normal), Font(R.font.figtree_500, FontWeight.Medium), Font(R.font.figtree_600, FontWeight.SemiBold),
+)
+val Serif = FontFamily(Font(R.font.newsreader_400))
 
 /** Label colours, one per label. Coral is left out because it means urgent. Same list and order as web/index.html. */
 private val LabelColors = listOf(
@@ -79,22 +89,20 @@ fun CatatTheme(content: @Composable () -> Unit) {
             surface = C.Sheet,
             onSurface = C.Text,
         ),
+        typography = Typography().run {
+            copy(
+                bodyLarge = bodyLarge.copy(fontFamily = Sans, letterSpacing = 0.sp),
+                bodyMedium = bodyMedium.copy(fontFamily = Sans, letterSpacing = 0.sp),
+                headlineSmall = headlineSmall.copy(fontFamily = Sans),
+                labelLarge = labelLarge.copy(fontFamily = Sans),
+            )
+        },
         content = content,
     )
 }
 
-/** The deep navy room. An open note gets a soft light in its label's colour. */
 @Composable
-fun Backdrop(modifier: Modifier = Modifier, tint: Color? = null) {
-    Canvas(modifier.fillMaxSize()) {
-        drawRect(C.Bg)
-        if (tint != null) {
-            val center = Offset(size.width * 0.1f, size.height * 0.02f)
-            val r = size.width * 0.9f
-            drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = 0.2f), Color.Transparent), center, r), r, center)
-        }
-    }
-}
+fun Backdrop() = Box(Modifier.fillMaxSize().background(C.Bg))
 
 private val edgeLight = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f)))
 
@@ -116,12 +124,12 @@ fun Modifier.glassBar(state: HazeState, shape: Shape): Modifier = this
     .border(1.dp, edgeLight, shape)
 
 @Composable
-fun CheckBox(done: Boolean, edge: Color = C.Muted) {
+fun CheckBox(done: Boolean, color: Color = C.Muted, size: Dp = 22.dp) {
     val shape = RoundedCornerShape(7.dp)
-    val fill by animateColorAsState(if (done) C.Secondary else Color.Transparent, label = "box")
+    val fill by animateColorAsState(if (done) color else Color.Transparent, label = "box")
     Box(
-        Modifier.size(22.dp).clip(shape).background(fill)
-            .border(1.6.dp, if (done) Color.Transparent else edge, shape),
+        Modifier.size(size).clip(shape).background(fill)
+            .border(2.dp, color, shape),
         contentAlignment = Alignment.Center,
     ) {
         if (done) Icon(Icons.Filled.Check, contentDescription = null, tint = C.Bg, modifier = Modifier.size(15.dp))
@@ -135,26 +143,6 @@ fun RoundIconButton(icon: ImageVector, label: String, tint: Color = C.Secondary,
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
-    }
-}
-
-@Composable
-fun Pill(text: String, painter: Painter?, active: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
-    val color = if (active) C.Accent else C.Secondary
-    Row(
-        Modifier.height(40.dp).clip(shape)
-            .background(if (active) C.Accent.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.06f))
-            .border(1.dp, if (active) C.Accent.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.12f), shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (painter != null) {
-            Icon(painter, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(text, color = color, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }
 

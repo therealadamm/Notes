@@ -10,6 +10,7 @@ import com.adam.catat.widget.NoteWidgetReceiver
 import com.adam.catat.widget.PinReceiver
 
 const val EXTRA_NOTE = "com.adam.catat.NOTE_ID"
+const val ACTION_NEW_NOTE = "com.adam.catat.NEW_NOTE"
 
 fun openNoteIntent(context: Context, noteId: Long): Intent =
     Intent(context, MainActivity::class.java)
