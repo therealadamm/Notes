@@ -54,4 +54,4 @@ time.sleep(1); shot('bottom'); tap('Long list'); hold('Thing number 3',1500,4000
 sh('shell','am','force-stop',P); sh('shell','am','start','-W','-a','com.adam.catat.NEW_NOTE','-n',P+'/.MainActivity'); time.sleep(4); shot('tile'); back(); back()
 d=data(); ids={n['id'] for n in d.values()}; check('every original note still there',all(n['id'] in ids for n in before)); check('no text lost',all(next(x for x in d.values() if x['id']==n['id'])['body']==n['body'] for n in before))
 check('40 items intact',len(d['Long list']['items'])==40)
-check('no crash','FATAL EXCEPTION' not in sh('logcat','-d'))
+log=sh('logcat','-d'); check('no crash','FATAL EXCEPTION' not in log); open('shots/crash.log','w').write(log[log.find('FATAL EXCEPTION'):][:4000] if 'FATAL EXCEPTION' in log else '')
