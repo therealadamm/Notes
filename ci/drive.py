@@ -49,7 +49,7 @@ back(); tap('More'); shot('more'); tap('Labels'); shot('labelpanel'); tap('Back'
 tap('Search'); sh('shell','input','text','cable'); time.sleep(1); shot('search'); tap('Clear search'); back()
 tap('New note'); sh('shell','input','text','Test%sidea'); time.sleep(1); shot('new'); tap('Back'); check('new note saved','Test idea' in data())
 tap('New checklist'); tap('Back'); check('empty list not kept',len(data())==len(before)+1)
-up(-3000); up(-3000); swipe('Test idea',-450); time.sleep(5); tap('Notes'); tap('Recently deleted'); shot('bin'); tap('Restore'); time.sleep(1); check('restore',not data()['Test idea']['deleted']); tap('Back')
+up(-1000); up(-1000); up(500); shot('before'); swipe('Test idea',-450); time.sleep(5); tap('Notes'); tap('Recently deleted'); shot('bin'); tap('Restore'); time.sleep(1); check('restore',not data()['Test idea']['deleted']); tap('Back')
 for _ in range(6): sh('shell','input','swipe','540','1700','540','300','300')
 time.sleep(1); shot('bottom'); tap('Long list'); hold('Thing number 3',1500,4000); o=order('Long list'); check(f'edge scroll, moved to {o.index("Thing number 3")}',o.index('Thing number 3')>15); shot('afterlong'); tap('Back')
 sh('shell','am','force-stop',P); sh('shell','am','start','-W','-a','com.adam.catat.NEW_NOTE','-n',P+'/.MainActivity'); time.sleep(4); shot('tile'); back(); back()
