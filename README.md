@@ -5,25 +5,27 @@
 <p align="center">My own Google Keep: checklists and notes, with home screen widgets that open straight into typing.</p>
 
 <p align="center">
-  <img src="screenshots/home.png" width="170" alt="All notes as equal cards, with urgent items on top">
-  <img src="screenshots/label.png" width="170" alt="Only the notes with the Home label">
+  <img src="screenshots/home.png" width="170" alt="Notes grouped by date, with urgent items on top">
+  <img src="screenshots/label.png" width="170" alt="The label menu under the title">
   <img src="screenshots/search.png" width="170" alt="Search results with the matching words marked">
   <img src="screenshots/list.png" width="170" alt="A checklist">
 </p>
 
-<p align="center"><img src="screenshots/desktop.png" width="700" alt="Notes on a computer, with labels on the left"></p>
+<p align="center"><img src="screenshots/desktop.png" width="700" alt="Notes on a computer: labels, the list, and the open note side by side"></p>
 
-<p align="center"><sub>The phone pictures are the Android app and the wide one is the website, all with made-up notes.</sub></p>
+<p align="center"><sub>The website on a phone and on a computer, with made-up notes. The Android app looks the same.</sub></p>
 
 ## What it does
 
 - A note is either a checklist or a block of text.
 - Any note can sit on the Android home screen as a widget. Tap + and the keyboard is up, ready for the next item. You can tick items right on the widget.
-- Every card on the home screen is the same size: a heading, two lines of preview, then the label. A note without a title uses its first line as the heading. The note itself isn't changed.
-- Each label gets its own colour, the same on the phone and the website. Colours start repeating after seven labels.
-- Tap a label to see only its notes. A new note you start there gets that label.
-- Search looks through titles, text, checklist items and labels, and shows the line that matched.
-- Notes can be pinned to the top. Items flagged urgent are listed above the notes.
+- Notes are listed by date: Pinned, Today, Previous 7 days, then by month. Checklists show items you can tick right there, and written notes show their first lines in a different font.
+- Swipe a note right to pin it, or left to delete it. Undo shows for a few seconds.
+- Deleted notes stay in Recently deleted for 30 days and can be restored.
+- In a checklist, hold an item to drag it, swipe it left to delete it, or tap it to edit. Urgent, move and delete only show for the item being edited.
+- The title is also the label menu. Each label gets its own colour, the same on the phone and the website, and its checkboxes take that colour. Red means urgent. Colours start repeating after seven labels.
+- Search is at the bottom, within reach of your thumb. It looks through titles, text, checklist items and labels, and marks what matched.
+- The Android app has a Quick Settings tile called New note. It opens a blank note from anywhere.
 - Sync between the phone and the web version is optional. Without signing in, the phone app keeps everything on the phone.
 
 There are three versions in this repo:
@@ -32,7 +34,7 @@ There are three versions in this repo:
 |---|---|---|
 | Android app | `app/` | Daily use, widgets |
 | Website | `web/` | iPhone or computer, needs sync set up |
-| Offline page | `offline/Work-Notes.html` | A computer with no sync. One file, and it blocks all internet connections. Still has the older look, with a colour per note |
+| Offline page | `offline/Work-Notes.html` | A computer with no sync. One file, and it blocks all internet connections. Still has the older look, with a colour per note and no Recently deleted |
 
 ## Make your own copy
 
@@ -106,10 +108,10 @@ The sign-in page mentions Pocket Reader, another app of mine that shares my logi
 
 ## Working on the code
 
-The rules for card headings, search results and label colours are written twice, in `app/src/main/java/com/adam/catat/data/NoteText.kt` and in `web/index.html`. Change both together, or the phone and the website will show different things. `gradle testReleaseUnitTest` checks the Android side.
+The rules for note headings, dates, search results and label colours are written twice, in `app/src/main/java/com/adam/catat/data/NoteText.kt` and in `web/index.html`. Change both together, or the phone and the website will show different things. `gradle testReleaseUnitTest` checks the Android side.
 
 The `color` column holds colours picked by hand before labels had their own. The app and website keep it and sync it, but no longer show it.
 
 ## Built with
 
-Kotlin, Jetpack Compose, Glance for the widgets and Haze for the glass blur. The website and the offline page are plain HTML, CSS and JavaScript.
+Kotlin, Jetpack Compose, Glance for the widgets and Haze for the glass blur. The website and the offline page are plain HTML, CSS and JavaScript. Fonts are Figtree and Newsreader, both under the Open Font License.

@@ -79,7 +79,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.filled.MoreVert
@@ -537,7 +536,7 @@ private class DragOrder(private val list: LazyListState, private val move: (Long
             val y = r.offset + dy
             val step = if (dy < 0 && y < info.viewportStartOffset + info.beforeContentPadding) -14f
             else if (dy > 0 && y + r.size > info.viewportEndOffset - info.afterContentPadding) 14f else 0f
-            if (step != 0f) by(list.scrollBy(step))
+            if (step != 0f) by(list.dispatchRawDelta(step)) // not scrollBy: a swap cancels that, and this loop with it
         }
     }
 }
