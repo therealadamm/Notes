@@ -1,0 +1,5 @@
+PASS tick on home
+PASS swipe pins
+PASS undo
+FAIL swipe deletes, text kept
+not on screen: Notes :: ['Ask why the board shows low power', 'Work', 'Edited today, 11:15', 'Maybe the cable is bent near the tray, or the connector needs a clean. Check the reading again after lunch before asking anyone.', 'Back', 'Pin', 'More']
