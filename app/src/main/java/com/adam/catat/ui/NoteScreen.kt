@@ -89,6 +89,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
 import com.adam.catat.data.dateGroup
@@ -435,7 +440,12 @@ private fun ItemRow(
                             if (v.text != item.text) NoteStore.setItemText(ctx, note.id, item.id, v.text)
                         }
                     },
-                    modifier = Modifier.weight(1f).focusRequester(focus).padding(vertical = 12.dp),
+                    modifier = Modifier.weight(1f).focusRequester(focus)
+                        // A keyboard that sends Enter as a key press: finish on release, or the release lands on the Back button
+                        .onPreviewKeyEvent { e ->
+                            (e.key == Key.Enter).also { if (it && e.type == KeyEventType.KeyUp) onDone() }
+                        }
+                        .padding(vertical = 12.dp),
                     textStyle = TextStyle(fontFamily = Sans, color = C.Text, fontSize = 17.sp, lineHeight = 24.sp),
                     cursorBrush = SolidColor(C.Accent),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
