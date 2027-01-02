@@ -46,7 +46,7 @@ Download [`offline/Work-Notes.html`](offline/Work-Notes.html) and open it in a b
 
 1. Tap **Fork** at the top of this page, then open the **Actions** tab in your fork and turn workflows on.
 2. In `app/src/main/java/com/adam/catat/MainActivity.kt`, change `REPO` from `therealadamm/Notes` to your own. If you skip this, the app will offer you my updates instead of yours.
-3. Make your own signing key to replace `app/catat.jks`, and update the passwords in `app/build.gradle.kts`. The key here is public, so anyone could sign an app with it.
+3. Make your own signing key with `bash make-signing-key.sh`, and add the two values it gives you as repository secrets, `SIGNING_KEY_BASE64` and `SIGNING_KEY_PASSWORD`. Keep the folder it makes somewhere private. Delete `app/signing-history.bin`, which only belongs to my key.
 4. Go to **Actions > Build Notes > Run workflow**. When it finishes, open **Releases** in your fork on your phone and install `Notes.apk`. It needs Android 12 or newer.
 
 After that, every push to `main` that touches more than the website builds a new version, and the app shows "New version ready" when you open it.

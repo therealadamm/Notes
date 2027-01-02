@@ -19,23 +19,10 @@ android {
         versionName = "1.0.$buildNumber"
     }
 
-    // Same key on every build, so new versions install over the old one.
-    signingConfigs {
-        create("catat") {
-            storeFile = file("catat.jks")
-            storePassword = "catat-key"
-            keyAlias = "catat"
-            keyPassword = "catat-key"
-        }
-    }
-
+    // Release builds come out unsigned. GitHub signs them with .github/sign.sh and a key kept in its secrets.
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("catat")
-        }
-        debug {
-            signingConfig = signingConfigs.getByName("catat")
         }
     }
 

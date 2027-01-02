@@ -27,9 +27,12 @@ jobs:
       - name: Build APK
         run: gradle assembleRelease --stacktrace
 
-      - name: Rename APK
+      - name: Sign APK
+        env:
+          SIGNING_KEY_BASE64: ${{ secrets.SIGNING_KEY_BASE64 }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk Notes.apk
+          bash .github/sign.sh app/build/outputs/apk/release/app-release-unsigned.apk app/signing-history.bin Notes.apk
           cp Notes.apk Catat.apk
 
       - name: Publish release
