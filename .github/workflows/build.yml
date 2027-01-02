@@ -3,7 +3,7 @@ name: Build Notes
 on:
   push:
     branches: [main]
-    paths-ignore: ["web/**", ".github/workflows/pages.yml"]
+    paths-ignore: ["web/**", "offline/**", "tests/**", ".github/**", "screenshots/**", "README.md"]
   workflow_dispatch:
 
 permissions:

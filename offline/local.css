@@ -1,0 +1,41 @@
+/* Only for the offline version: formatted text and pictures. build.py adds it after the website's own styles */
+.rich { position: relative; padding: 0 20px; }
+.bodytext { padding: 4px 0; min-height: 320px; line-height: 30px; overflow: visible; overflow-wrap: anywhere; cursor: text; }
+.title { height: auto; min-height: 44px; line-height: 36px; padding-top: 4px; padding-bottom: 4px; resize: none; overflow: hidden; overflow-wrap: anywhere; }
+.add textarea { flex: 1; min-width: 0; height: 48px; padding: 12px 0; border: 0; background: none; outline: none; resize: none; overflow: hidden; font-size: 17px; line-height: 24px; color: var(--text); overflow-wrap: anywhere; }
+.add textarea::placeholder { color: var(--muted); opacity: 1; }
+.add { align-items: flex-start; } .add > svg { margin-top: 13px; }
+.row .thumb { display: block; width: 100%; max-height: 140px; object-fit: cover; object-position: top; border-radius: 12px; margin-top: 10px; background: var(--line); }
+.menu .due .n, .side .due .n { color: var(--coral); }
+.bodytext:focus-visible { outline: none; }
+.bodytext.blank::before { content: attr(data-placeholder); color: var(--faint); float: left; height: 0; pointer-events: none; }
+.bodytext p { margin: 0; min-height: 1.55em; }
+.bodytext h1, .bodytext h2, .bodytext h3 { margin: 0.5em 0 0.25em; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; }
+.bodytext h1:first-child, .bodytext h2:first-child, .bodytext h3:first-child { margin-top: 0; }
+.bodytext h1 { font-size: 28px; }
+.bodytext h2 { font-size: 22px; }
+.bodytext h3 { font-size: 18px; }
+.bodytext b, .bodytext strong { font-weight: 700; color: #fff; }
+.bodytext ul, .bodytext ol { margin: 4px 0; padding-left: 28px; }
+.bodytext li { margin: 2px 0; }
+.bodytext table { border-collapse: collapse; margin: 8px 0; font-size: 15px; max-width: 100%; }
+.bodytext td, .bodytext th { border: 1px solid rgba(255,255,255,0.18); padding: 6px 10px; text-align: left; vertical-align: top; }
+.bodytext img { max-width: 100%; height: auto; border-radius: 10px; vertical-align: top; margin: 8px 0; scroll-margin: 84px 0 24px; cursor: pointer; min-height: 24px; background: rgba(255,255,255,0.04); }
+.bodytext img[data-size="s"] { width: 33%; }
+.bodytext img[data-size="m"] { width: 60%; }
+.bodytext img[data-size="l"] { width: 100%; }
+.bodytext img.sel { outline: 3px solid var(--accent); outline-offset: 2px; }
+.bodytext img.lost { width: 220px; height: 60px; outline: 1px dashed var(--danger); }
+.fmt { position: sticky; top: 64px; z-index: 1; display: flex; flex-wrap: wrap; gap: 2px; margin: 0 12px 12px; padding: 4px; border-radius: 16px; background: var(--group); }
+.fmt button { min-width: 40px; height: 40px; padding: 0 10px; border: 0; border-radius: 12px; background: transparent; color: var(--soft); font-size: 15px; display: grid; place-items: center; }
+.fmt button:hover { background: rgba(255,255,255,0.08); color: var(--text); }
+.fmt button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.fmt i.sep { width: 1px; margin: 8px 4px; background: rgba(255,255,255,0.14); }
+.fmt .wideonly { display: flex; align-items: center; gap: 8px; }
+.pictools { position: absolute; z-index: 4; display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 14px; background: #232B39; border: 1px solid var(--edge); box-shadow: 0 10px 28px rgba(0,0,0,0.45); }
+.pictools button { height: 36px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--soft); font-size: 14px; }
+.pictools button:hover { background: rgba(255,255,255,0.10); color: var(--text); }
+.pictools button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.pictools .danger { color: #F2938D; }
+.viewer { position: fixed; inset: 0; z-index: 30; background: rgba(5,7,10,0.92); overflow: auto; padding: 24px; display: grid; place-items: center; cursor: zoom-out; }
+.viewer img { max-width: none; border-radius: 8px; }

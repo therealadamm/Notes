@@ -34,13 +34,13 @@ There are three versions in this repo:
 |---|---|---|
 | Android app | `app/` | Daily use, widgets |
 | Website | `web/` | iPhone or computer, needs sync set up |
-| Offline page | `offline/Work-Notes.html` | A computer with no sync. One file, and it blocks all internet connections. Still has the older look, with a colour per note and no Recently deleted |
+| Offline page | `offline/Work-Notes.html` | A computer with no sync. One file, and it blocks all internet connections. Same look as the website, plus formatted text, pasted pictures, and a backup file |
 
 ## Make your own copy
 
 ### The quick way: the offline page
 
-Download [`offline/Work-Notes.html`](offline/Work-Notes.html) and open it in a browser. There's nothing to set up. Notes are saved in that browser on that computer.
+Download [`offline/Work-Notes.html`](offline/Work-Notes.html) and open it in a browser. There's nothing to set up. Notes are saved in that browser on that computer, so keep the file in the same folder with the same name when you replace it with a newer one. Click **Back up** now and then: clearing the browser's data erases the notes.
 
 ### The Android app
 
@@ -101,14 +101,20 @@ alter publication supabase_realtime add table public.notes_app;
 
 </details>
 
-3. Copy your project URL and publishable key into `app/src/main/java/com/adam/catat/sync/Sync.kt` (`BASE` and `PUBLISHABLE_KEY`) and into the `createClient(...)` line in `web/index.html`. Don't use the secret key.
+3. Copy your project URL and publishable key into `app/src/main/java/com/adam/catat/sync/Sync.kt` (`BASE` and `PUBLISHABLE_KEY`) and into the `createClient(...)` line in `web/app.js`. Put the same project address in the `Content-Security-Policy` line at the top of `web/index.html`, or the browser will block it. Don't use the secret key.
 4. For the website, go to **Settings > Pages** and set the source to **GitHub Actions**, then run **Actions > Publish website**. It opens at `https://<your-username>.github.io/Notes/`.
 
-The sign-in page mentions Pocket Reader, another app of mine that shares my login. Change that text in `web/index.html`.
+The sign-in page mentions Pocket Reader, another app of mine that shares my login. Change that text in `web/app.js`.
 
 ## Working on the code
 
-The rules for note headings, dates, search results and label colours are written twice, in `app/src/main/java/com/adam/catat/data/NoteText.kt` and in `web/index.html`. Change both together, or the phone and the website will show different things. `gradle testReleaseUnitTest` checks the Android side.
+The rules for note headings, dates, search results and label colours are written twice, in `app/src/main/java/com/adam/catat/data/NoteText.kt` and in `web/app.js`. Change both together, or the phone and the website will show different things. `gradle testReleaseUnitTest` checks the Android side.
+
+`offline/Work-Notes.html` is built from the website, so don't edit it by hand. Run `python3 offline/build.py` after changing `web/`. What only the offline page does is in `offline/local.js` and `offline/local.css`.
+
+`python3 tests/web.py` and `python3 tests/offline.py` check both in a real browser (they need Playwright). The second one fills older versions of the offline page with notes and opens them with the new one.
+
+`web/supabase.js` is an unchanged copy of supabase-js from npm. To update it, take `dist/umd/supabase.js` from the new version.
 
 The `color` column holds colours picked by hand before labels had their own. The app and website keep it and sync it, but no longer show it.
 
