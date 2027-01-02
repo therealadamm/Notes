@@ -10,8 +10,9 @@ old_key() {
   git show "$OLD_COMMIT:app/build.gradle.kts" | sed -n 's/.*storePassword = "\(.*\)".*/\1/p' > "$T/old.pw"
 }
 # history_for <new key> <its password, apksigner style> <out>
+# The old key keeps the permission right because Android checks it when the app redeclares its own permission.
 history_for() {
   "$APKSIGNER" rotate --out "$3" \
-    --old-signer --ks "$T/old.jks" --ks-pass "file:$T/old.pw" --set-rollback false --set-shared-uid false --set-permission false --set-auth false \
+    --old-signer --ks "$T/old.jks" --ks-pass "file:$T/old.pw" --set-rollback false --set-shared-uid false --set-permission true --set-auth false \
     --new-signer --ks "$1" --ks-pass "$2"
 }
